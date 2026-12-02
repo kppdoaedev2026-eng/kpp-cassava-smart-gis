@@ -559,3 +559,24 @@ table.risk tr.warn-row td { background: rgba(250,178,25,.10); }
 .pi-more { margin: 4px 0; font-size: .75rem; } .pi-more summary { cursor: pointer; color: #065F46; font-weight: 600; }
 .pi-more table td { padding: 1px 6px 1px 0; vertical-align: top; } .pi-more table td:first-child { color: #64748b; white-space: nowrap; }
 .pi-act { display: flex; gap: 6px; margin: 5px 0; } .pi-act a, .pi-act button { font: inherit; font-size: .72rem; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 999px; padding: 2px 9px; cursor: pointer; text-decoration: none; }
+
+/* ---------- KPI แบบอ่านง่าย (v4.15): 1 การ์ด = 1 ตัวเลข · รายละเอียดอยู่ใน ⓘ ---------- */
+.kpi-sub > span { min-width: 0; }
+.kpi-i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); font-size: .85rem; line-height: 1; cursor: pointer; padding: 0; display: inline-grid; place-items: center; }
+.kpi-i:hover, .kpi-i:focus-visible { color: var(--brand); border-color: var(--brand); outline: none; }
+.kchip { display: inline-block; font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.kchip.ok { background: #dcfce7; color: #166534; }
+.kchip.warn { background: #fef3c7; color: #92400e; }
+.kchip.crit { background: #fee2e2; color: #991b1b; }
+[data-theme="dark"] .kchip.ok { background: #14532d; color: #bbf7d0; }
+[data-theme="dark"] .kchip.warn { background: #78350f; color: #fde68a; }
+[data-theme="dark"] .kchip.crit { background: #7f1d1d; color: #fecaca; }
+.kpi-pop { position: fixed; max-height: calc(100vh - 16px); overflow: auto; z-index: 3000; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 12px 14px; font-size: .82rem; line-height: 1.55; }
+.kpi-pop h4 { margin: 0 22px 6px 0; font-size: .9rem; }
+.kpi-pop ul { margin: 0; padding-left: 18px; }
+.kpi-pop li + li { margin-top: 3px; }
+.kpi-pop-src { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-2); font-size: .76rem; }
+.kpi-pop-src .badge { margin-right: 4px; }
+.kpi-pop-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 1.2rem; color: var(--text-3); cursor: pointer; }
+body.present .kpi-i { display: none; }
+@media (max-width: 640px) { .kpi-top { flex-direction: row; align-items: flex-start; } }
