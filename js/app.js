@@ -1319,7 +1319,7 @@ KPP.App = (function () {
     setTimeout(() => { measureHeader(); M.map.invalidateSize(); Object.values(CH.charts).forEach((c) => c.resize()); M.fitScope(); }, 250);
   }
 
-  return { init, state, update, summaryHtml, cmdGoal, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
+  return { init, state, update, summaryHtml, cmdGoal, doneTotal, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

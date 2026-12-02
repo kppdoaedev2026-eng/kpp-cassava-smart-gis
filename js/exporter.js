@@ -57,6 +57,39 @@ KPP.Exporter = (function () {
     return out;
   }
 
+  /* การ์ดตัวเลขในรายงาน: แบบเดียวกับหน้าเว็บ (1 การ์ด = 1 ตัวเลข) · รายละเอียด/ที่มาที่บนเว็บอยู่ในปุ่ม ⓘ ย้ายมาเป็นเชิงอรรถใต้การ์ด */
+  function kpiBlock(S, a, yo, hasCmd, goal) {
+    const notes = [], cards = [];
+    const sup = (t) => { notes.push(t); return `<sup>${notes.length}</sup>`; };
+    const chip = (cls, t) => `<em class="r-chip ${cls}">${t}</em>`;
+    const lvc = (lv) => (lv ? chip({ critical: 'crit', serious: 'crit', warning: 'warn', good: 'ok' }[lv.key] || 'warn', lv.label) : '');
+    const k = (color, label, value, unit, line, ch, note) => cards.push(`<div class="r-kpi" style="border-left-color:${color}"><span class="r-kl">${label}${note ? sup(note) : ''}</span>
+      <b>${value}<small>${unit || ''}</small></b><span class="r-ks">${ch || ''}${line || ''}</span></div>`);
+    const reg = S.year === 2569 && a.hh, ly = Math.max(...Object.keys(DA.D.official).map(Number)), F = { district: S.district, tambon: S.tambon };
+    k('#065F46', reg ? 'พื้นที่ปลูกที่ขึ้นทะเบียน' : 'พื้นที่ปลูกมันสำปะหลัง', U.fmt(a.planted), 'ไร่',
+      reg ? `${U.fmt(a.hh)} ครัวเรือน` : (yo.comparable && U.isNum(yo.value) ? `${yo.value >= 0 ? '▲ +' : '▼ '}${U.pct(yo.value)} จากปี ${S.year - 1}` : ''), '',
+      reg ? `พื้นที่ตามทะเบียนเกษตรกร ปี 2569 ซึ่งขึ้นทะเบียนแล้ว ${U.pct(a.coverage, 0)} ของพื้นที่ปลูก จึงไม่เทียบกับสถิติทางการของปีก่อน` : 'สถิติทางการ (สำนักงานเศรษฐกิจการเกษตร)');
+    const now = U.isNum(a.production), o = now ? a : DA.agg(ly, F);
+    k('#b7791f', now ? 'ผลผลิตรวม' : `ผลผลิตล่าสุด (ปี ${ly})`, U.fmt(o.production), 'ตัน', `เฉลี่ย ${U.fmt(o.yield)} กก./ไร่`, '',
+      `ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว${now ? '' : ` · ปี ${S.year} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงปี ${ly}`}`);
+    k('#b2182b', 'พื้นที่เป็นโรคใบด่าง', U.fmt(a.cmd), 'ไร่', hasCmd ? `${U.pct(a.cmdPct)} ของพื้นที่ปลูก` : 'ไม่มีรายงานในปีนี้', hasCmd ? lvc(a.cmdSeverity) : '',
+      hasCmd ? `ร้อยละ = พื้นที่ระบาด ÷ พื้นที่ปลูกตามรายงานสำรวจโรค${a.cmdFarmers ? ` · เกษตรกรที่พบโรค ${U.fmt(a.cmdFarmers)} ราย` : ''}` : '');
+    k('#1a7f37', 'ปลูกพันธุ์ทนโรคแล้ว', U.fmt(a.resist), 'ไร่', U.isNum(a.resist) ? `${U.pct(a.resistPct)} ของพื้นที่ขึ้นทะเบียน` : 'มีข้อมูลเฉพาะปี 2569', '',
+      U.isNum(a.resist) ? `พันธุ์ต้านทาน (อิทธิ 1–3) ${U.fmt(a.resistant)} ไร่ + พันธุ์ทนทาน ${U.fmt(a.tolerant)} ไร่ · พื้นที่ที่ปลูกอยู่จริงในทะเบียน ไม่ได้บวกยอดแจก` : '');
+    if (goal) {
+      const dn = KPP.App.doneTotal(S.district), sh = goal.replant > 0 ? Math.min(1, U.safeDiv(dn.lo, goal.replant) || 0) : 1;
+      k('#0f766e', `เป้าลดโรคใบด่าง ${U.pct(C.CMD_GOAL.reduce, 0)}: เปลี่ยนพันธุ์แล้ว`, goal.replant > 0 ? U.pct(sh, 1) : 'ถึงเป้า', '', goal.replant > 0 ? `${U.fmt(dn.lo)} จาก ${U.fmt(goal.replant)} ไร่` : '',
+        sh >= 0.75 ? chip('ok', 'ใกล้ถึงเป้า') : sh >= 0.25 ? chip('warn', 'กำลังดำเนินการ') : chip('crit', 'ยังห่างเป้า'),
+        `เป้า: ระบาดไม่เกิน ${U.fmt(goal.target)} ไร่ (ลดจากฐาน ${U.fmt(goal.base)} ไร่) ต้องปลูกพันธุ์ทนโรคแทน ${U.fmt(goal.replant)} ไร่ · ดำเนินการแล้ว = แจกพันธุ์ต้านทาน/ทนทานทุกปี รวมแปลงส่งเสริม ตัดซ้ำรายอำเภอ`);
+    }
+    if (U.isNum(a.flood)) k('#1d4ed8', 'พื้นที่ปลูกเสี่ยงน้ำท่วม', U.fmt(a.flood), 'ไร่', `${U.pct(a.floodPct)} ของพื้นที่ขึ้นทะเบียน`, '',
+      `แปลงในตำบลที่มีประวัติน้ำท่วม 2563–2569 (ถ่วงตามสัดส่วนพื้นที่ที่ท่วม)${U.isNum(a.lossValue) ? ` · มูลค่าผลผลิตที่เสี่ยงเสียหาย ≈ ${U.fmtCompact(a.lossValue)} บาท` : ''}`);
+    if (a.rrLevel) k('#9a3412', 'ความเสี่ยงรากเน่าโคนเน่า', a.rrLevel.label, '', U.isNum(a.rrIndex) ? `คะแนน ${a.rrIndex}/100` : '', '',
+      'คะแนนรวมจาก น้ำท่วม 45% · ดินไม่เหมาะ 35% · ปลูกช่วงฤดูฝน 20% ใช้จัดลำดับพื้นที่ ไม่ใช่ผลตรวจโรค');
+    return `<div class="r-kpis">${cards.join('')}</div>
+      <ol class="r-fn">${notes.map((n) => `<li>${n}</li>`).join('')}</ol>`;
+  }
+
   async function pdf() {
     const S = KPP.App.state;
     busy(true, 'กำลังจัดทำรายงานผู้บริหาร…');
@@ -80,13 +113,7 @@ KPP.Exporter = (function () {
       blocks.push(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="assets/img/logo-doae.png" style="width:56px;border:0"><img src="assets/img/seal-kpp.png" style="width:56px;border:0">
           <div><h1>รายงานสรุปสถานการณ์มันสำปะหลัง ${U.esc(scopeName(S))} ปีเพาะปลูก ${S.year}</h1>
           <div class="r-sub" style="margin:0">${U.esc(C.TITLE)} · จัดทำเมื่อ ${U.thaiDate()}<br>จัดทำโดย ${U.esc(C.DEVELOPER)} ${U.esc(C.DEVELOPER_TITLE)} ${U.esc(C.DEVELOPER_UNIT)}</div></div></div>
-        <div class="r-kpis">
-          <div class="r-kpi"><span>พื้นที่ปลูกขึ้นทะเบียน (ไร่)</span><b>${U.fmt(a.planted)}</b><span>${yo.comparable && U.isNum(yo.value) ? 'YoY ' + (yo.value >= 0 ? '+' : '') + U.pct(yo.value) : 'YoY: ต่างแหล่งข้อมูล'}</span></div>
-          <div class="r-kpi"><span>ผลผลิต (ตัน)</span><b>${U.fmt(a.production)}</b><span>${U.isNum(a.production) ? U.fmt(a.yield) + ' กก./ไร่' : 'ปีนี้ยังไม่มีสถิติผลผลิตทางการ'}</span></div>
-          <div class="r-kpi" style="border-left-color:#b2182b"><span>ระบาดใบด่าง (ไร่)</span><b>${U.fmt(a.cmd)}</b><span>${hasCmd ? U.pct(a.cmdPct) + ' ของพื้นที่ปลูก' + (goal ? ` · เป้าลด ${U.pct(C.CMD_GOAL.reduce, 0)} ≤ ${U.fmt(goal.target)} ไร่` : '') : 'ไม่มีรายงานระบาดในปีนี้'}</span></div>
-          <div class="r-kpi" style="border-left-color:#1a7f37"><span>ต้านทาน + ทนทาน (ไร่)</span><b>${U.fmt(a.resist)}</b><span>${U.isNum(a.resist) ? U.pct(a.resistPct) + ' · ต้านทาน ' + U.fmt(a.resistant) + ' · ทนทาน ' + U.fmt(a.tolerant) : 'มีข้อมูลรายพันธุ์เฉพาะปี 2569'}</span></div>
-          <div class="r-kpi" style="border-left-color:#1d4ed8"><span>ทับซ้อนน้ำท่วมซ้ำซาก (ไร่)</span><b>${U.fmt(a.flood)}</b><span>รากเน่าโคนเน่า: ดัชนี ${a.rrIndex ?? '–'} (${a.rrLevel.label})</span></div>
-        </div>`);
+        ${kpiBlock(S, a, yo, hasCmd, goal)}`);
       blocks.push(KPP.App.summaryHtml(true));
       blocks.push(`<h2>แผนที่ ${U.esc(scopeName(S))} ปี ${S.year}</h2><div style="position:relative"><img src="${mapCanvas.toDataURL('image/jpeg', 0.9)}" alt="แผนที่">
           <div class="legend" style="position:absolute;left:10px;bottom:10px;max-height:none;background:#fff;color:#0f172a;border-color:#e2e8f0">${legendHtml}</div></div>`);
@@ -95,17 +122,17 @@ KPP.Exporter = (function () {
         blocks.push(`<h2>ชุดแผนที่วิเคราะห์พื้นที่การจัดการโรคใบด่างมันสำปะหลัง</h2><img src="${atlasCanvas.toDataURL('image/jpeg', 0.9)}" alt="ชุดแผนที่">`);
         blocks.push(...tblBlocks(`เป้าหมายลดพื้นที่ระบาดโรคใบด่าง ${U.pct(C.CMD_GOAL.reduce, 0)} ด้วยพันธุ์ต้านทาน/ทนทาน`, ['อำเภอ', 'ระบาดฐาน (ไร่)', 'เป้าหมาย ≤ (ไร่)', 'ระบาดล่าสุด (ไร่)', 'ปลูกทดแทน (ไร่)', 'ต้นพันธุ์ (ลำ)', 'แปลงขยาย (ไร่)', 'สนับสนุนแล้ว (ไร่)', '% ของเป้า'],
           goalRows.map((r) => [U.esc(r.name), U.fmt(r.base), U.fmt(r.target), U.fmt(r.now), U.fmt(r.replant), U.fmtCompact(r.stalks), U.fmt(r.nursery), U.fmt(r.sup.goalRai, 1), U.pct(r.supShare, 1)])));
-        blocks.push(...tblBlocks(`ตารางการจัดการโรคใบด่างราย${uw}`, [uw, 'พื้นที่ปลูก', 'ระบาด', '% ระบาด', 'ต้านทาน', 'ทนทาน', 'ทั่วไป', 'อ่อนแอ', 'ดัชนี', 'ระดับ'],
+        blocks.push(...tblBlocks(`ตารางการจัดการโรคใบด่างราย${uw}`, [uw, 'พื้นที่ปลูก', 'ระบาด', '% ระบาด', 'ต้านทาน', 'ทนทาน', 'ทั่วไป', 'อ่อนแอ', 'คะแนนเสี่ยง', 'ระดับ'],
           cm.map((r) => [U.esc(r.name), U.fmt(r.standing ?? r.planted), U.fmt(r.cmd), U.pct(r.cmdPct), U.fmt(r.resistant), U.fmt(r.tolerant), U.fmt(r.general), U.fmt(r.susceptible), r.cmdIndex ?? '–', r.cmdLevel.icon + ' ' + r.cmdLevel.label])));
       } else {
         blocks.push(`<h2>โรคใบด่างมันสำปะหลัง</h2><p class="r-note" style="font-size:13px">ปีเพาะปลูก ${S.year} ไม่มีรายงานพื้นที่ระบาด จึงไม่แสดงชุดแผนที่และตารางการจัดการโรค — ดูรายงานปีเพาะปลูก 2569 (${U.esc(DA.D.rep.cmd ? DA.D.rep.cmd.period : '')})</p>`);
       }
-      blocks.push(...tblBlocks('ตารางวิเคราะห์ความเสี่ยงรวมและข้อเสนอแนะ', [uw, 'พื้นที่ขึ้นทะเบียน', 'ใบด่าง*', 'ต้านทาน+ทนทาน', 'ทับซ้อนน้ำท่วม', 'ศจช. ใกล้สุด (กม.)', 'คะแนน', 'ระดับ'],
+      blocks.push(...tblBlocks('ตารางวิเคราะห์ความเสี่ยงรวมและข้อเสนอแนะ', [uw, 'พื้นที่ขึ้นทะเบียน', 'ใบด่าง*', 'ต้านทาน+ทนทาน', 'เสี่ยงน้ำท่วม (ไร่)', 'ศจช. ใกล้สุด (กม.)', 'คะแนนเสี่ยง', 'ระดับ'],
         rm.map((r) => [U.esc(r.name), U.fmt(r.planted), U.pct(r.cmdPct), U.pct(r.resistPct), U.fmt(r.flood), r.nearestPest ? U.fmt(r.nearestPest.km, 1) : '–', r.score ?? '–', r.level.icon + ' ' + r.level.label]),
         `<ul>${rm.slice(0, 5).map((r) => `<li><b>${uw}${U.esc(r.name)}</b> (${r.level.label}): ${r.actions.map(U.esc).join(' · ')}</li>`).join('')}</ul>`));
-      blocks.push(...tblBlocks('ตำบลเสี่ยงโรครากเน่าโคนเน่าสูงสุด', ['ตำบล', 'อำเภอ', 'ปลูก (ไร่)', 'ปีที่ท่วม', 'ดิน S3+N', 'ปลูกฤดูฝน', 'ดัชนี', 'ระดับ'],
+      blocks.push(...tblBlocks('ตำบลเสี่ยงโรครากเน่าโคนเน่าสูงสุด', ['ตำบล', 'อำเภอ', 'ปลูก (ไร่)', 'จำนวนปีที่ท่วม', 'ปลูกบนดินไม่เหมาะ', 'ปลูกฤดูฝน', 'คะแนนเสี่ยง', 'ระดับ'],
         rr.map((r) => [U.esc(r.name), U.esc(DA.D.dByCode[r.code.slice(0, 4)].name), U.fmt(r.regPlanted), r.flood ? r.flood.nYears : 0, U.pct(r.soilPoorPct), U.pct(r.rainyPct), r.rrIndex, r.rrLevel.icon + ' ' + r.rrLevel.label])));
-      blocks.push(...tblBlocks('ความเหมาะสมของที่ดินสำหรับมันสำปะหลัง (กรมพัฒนาที่ดิน)', ['อำเภอ', 'ศักยภาพ S1', 'S2', 'S3', 'N', 'ปลูกบน S1+S2', 'ปลูกบน S3+N', 'คงเหลือ S1+S2'],
+      blocks.push(...tblBlocks('ความเหมาะสมของที่ดินสำหรับมันสำปะหลัง (กรมพัฒนาที่ดิน)', ['อำเภอ', 'เหมาะสมสูง (S1)', 'ปานกลาง (S2)', 'น้อย (S3)', 'ไม่เหมาะ (N)', 'ปลูกบนดินเหมาะ', 'ปลูกบนดินไม่เหมาะ', 'ดินเหมาะที่ยังว่าง'],
         t7.map((r) => [U.esc(r.district), U.fmt(r.potential.S1), U.fmt(r.potential.S2), U.fmt(r.potential.S3), U.fmt(r.potential.N), U.fmt(r.planted.S1 + r.planted.S2), U.fmt(r.planted.S3 + r.planted.N), U.fmt(r.remaining.S1 + r.remaining.S2)])));
       blocks.push(`<div class="r-note">แหล่งข้อมูล: ${U.esc(C.SOURCES.OFFICIAL.note)} · ${U.esc(DA.D.P.source)} · ${U.esc(C.SOURCES.LDD.note)} · ${U.esc(C.SOURCES.FLOOD.note)} · ${U.esc(C.SOURCES.NETWORK.note)}<br>
         * พื้นที่ระบาดใบด่าง: ${U.esc(C.SOURCES.REPORT.note)} ${U.esc(DA.D.rep.cmd ? DA.D.rep.cmd.period : '')} (มีเฉพาะระดับอำเภอ ไม่ประมาณค่ารายตำบล) · พื้นที่ปลูก 2569: ${U.esc(C.SOURCES.REGISTRY.note)} · ผลผลิตเฉลี่ย = ผลผลิตรวม ÷ เนื้อที่เก็บเกี่ยว × 1,000 · กลุ่มพันธุ์: ต้านทาน/ทนทาน/ทั่วไป/อ่อนแอ ตามการตั้งค่าในระบบ · หลักการคำนวณทั้งหมด: เมนู ⓘ เกี่ยวกับระบบ</div>`);
