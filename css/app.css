@@ -663,3 +663,20 @@ body.ui2 .card, body.ui2 .side .card { border-radius: 14px; box-shadow: 0 1px 2p
 .chart-card, .chart-box { min-width: 0; }
 .chart-box canvas { max-width: 100%; }
 .side-body > .card:has(.trend-pair) { grid-column: 1 / -1; }
+
+/* v4.17 แท็บอ่านง่าย: บรรทัดสรุป + ส่วนพับเก็บ */
+.lede { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--brand-tint); border-left: 4px solid var(--brand); font-size: .9rem; line-height: 1.6; color: var(--text); }
+.lede .status, .lede .badge { vertical-align: 1px; }
+details.more { margin: 0 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+details.more > summary { cursor: pointer; padding: 9px 12px; font-weight: 600; font-size: .86rem; color: var(--text-2); list-style: none; display: flex; align-items: center; gap: 6px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: '▸'; color: var(--brand); transition: transform .15s; }
+details.more[open] > summary::before { transform: rotate(90deg); }
+details.more > summary:hover { color: var(--text); }
+details.more > .more-b { padding: 0 10px 10px; }
+details.more > .more-b > .card:last-child { margin-bottom: 0; }
+table.risk tr.xrow { display: none; }
+table.risk.slim td.pcell { display: flex; align-items: center; gap: 6px; min-width: 110px; }
+table.risk.slim td.pcell span { min-width: 34px; text-align: right; }
+.more-rows { margin: 6px 0 4px; text-align: center; }
+ul.plain { margin: 4px 0; padding-left: 18px; font-size: .84rem; color: var(--text-2); }

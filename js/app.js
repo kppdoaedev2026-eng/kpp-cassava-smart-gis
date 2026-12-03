@@ -356,17 +356,20 @@ KPP.App = (function () {
     tot.plots = tot.pmPlots + tot.oPlots; tot.rai = tot.pmRai + tot.oRai;
     return { list, tot, year, live: !!(pm && pm.byDistrict && pm.byDistrict.length), pmAt: pm ? (pm.updatedAt || pm.fetched_at || '') : '' };
   }
-  function programTableHtml() {
+  function programTableHtml(part) {
     const P = programYear(state.district), dn = (d) => (d === '_' ? 'ไม่ระบุอำเภอ' : (DA.D.dByCode[d] || {}).name || d);
     if (!P.list.length) return '';
     const t = P.tot, MAP = C.SUPPORT_IN_PLOTMON || [];
-    return `<h4 class="goal-h">📋 แปลงส่งเสริม + โครงการสนับสนุนท่อนพันธุ์อื่น ปี ${P.year} (รายอำเภอ)</h4>
-      <div class="table-wrap"><table class="risk"><thead><tr><th>อำเภอ</th><th>แปลงส่งเสริม CassavaPlot<br>(แปลง)</th><th>ไร่</th><th>โครงการอื่น<br>(แปลง)</th><th>ไร่</th><th>รวม (แปลง)</th><th>รวม (ไร่)</th><th>โครงการอื่น</th></tr></thead><tbody>${
-        P.list.map((r) => `<tr><td class="l">${U.esc(dn(r.d))}</td><td>${U.fmt(r.pmPlots)}</td><td>${U.fmt(r.pmRai, 1)}</td><td>${U.fmt(r.oPlots)}</td><td>${U.fmt(r.oRai, 1)}</td><td><b>${U.fmt(r.pmPlots + r.oPlots)}</b></td><td><b>${U.fmt(r.pmRai + r.oRai, 1)}</b></td><td class="l" style="white-space:normal;font-size:.75rem">${[...new Set([...r.projects].map((p) => p.replace(/\s*\(.*$/, '').replace(/\s*—.*$/, '').slice(0, 48)))].map(U.esc).join(' · ') || '–'}</td></tr>`).join('')
-      }<tr class="total"><td class="l"><b>รวม</b></td><td>${U.fmt(t.pmPlots)}</td><td>${U.fmt(t.pmRai, 1)}</td><td>${U.fmt(t.oPlots)}</td><td>${U.fmt(t.oRai, 1)}</td><td><b>${U.fmt(t.plots)}</b></td><td><b>${U.fmt(t.rai, 1)}</b></td><td></td></tr></tbody></table></div>
+    const tbl = `<h4 class="goal-h">แปลงส่งเสริม + โครงการอื่น ปี ${P.year} รายอำเภอ</h4>
+      <div class="table-wrap"><table class="risk"><thead><tr><th>อำเภอ</th><th>แปลงส่งเสริม CassavaPlot<br>(แปลง)</th><th>ไร่</th><th>โครงการอื่น<br>(แปลง)</th><th>ไร่</th><th>รวม (แปลง)</th><th>รวม (ไร่)</th></tr></thead><tbody>${
+        P.list.map((r) => `<tr><td class="l">${U.esc(dn(r.d))}</td><td>${U.fmt(r.pmPlots)}</td><td>${U.fmt(r.pmRai, 1)}</td><td>${U.fmt(r.oPlots)}</td><td>${U.fmt(r.oRai, 1)}</td><td><b>${U.fmt(r.pmPlots + r.oPlots)}</b></td><td><b>${U.fmt(r.pmRai + r.oRai, 1)}</b></td></tr>`).join('')
+      }<tr class="total"><td class="l"><b>รวม</b></td><td>${U.fmt(t.pmPlots)}</td><td>${U.fmt(t.pmRai, 1)}</td><td>${U.fmt(t.oPlots)}</td><td>${U.fmt(t.oRai, 1)}</td><td><b>${U.fmt(t.plots)}</b></td><td><b>${U.fmt(t.rai, 1)}</b></td></tr></tbody></table></div>`;
+    const projs = P.list.filter((r) => r.projects.size).map((r) => `<li><b>${U.esc(dn(r.d))}</b>: ${[...new Set([...r.projects].map((p) => p.replace(/\s*\(.*$/, '').replace(/\s*—.*$/, '').slice(0, 60)))].map(U.esc).join(' · ')}</li>`).join('');
+    const how = `${projs ? `<p class="hint"><b>โครงการอื่นรายอำเภอ</b></p><ul class="plain">${projs}</ul>` : ''}
       <p class="hint">แปลงส่งเสริม CassavaPlot: ${P.live ? 'ยอดล่าสุดจากระบบ' + (P.pmAt ? ' (' + U.esc(String(P.pmAt)) + ')' : '') : 'ทะเบียนแปลงส่งเสริม (ไฟล์)'} · โครงการอื่นแยกกลุ่มพันธุ์: ต้านทาน ${U.fmt(t.oRes, 1)} ไร่ · ทนทาน ${U.fmt(t.oTol, 1)} ไร่ · ทั่วไป ${U.fmt(t.oGen, 1)} ไร่ · เกษตรกร ${U.fmt(t.oFarmers)} ราย
         · ไม่นับซ้ำ ${U.fmt(t.dupRai, 1)} ไร่ จากโครงการที่ลงทะเบียนแปลงใน CassavaPlot แล้ว (${MAP.map((m) => U.esc(m.project)).join(' · ')})
         · จำนวนแปลงของโครงการอื่นใช้จำนวนแปลงที่ระบุ ถ้าไม่ระบุใช้จำนวนเกษตรกร</p>`;
+    return part === 'how' ? how : tbl;
   }
 
   function supportHtml() {
@@ -387,14 +390,13 @@ KPP.App = (function () {
     const tot = supportSum(state.district);
     const noq = recs.filter((r) => r.noqty);
     const otherRai = Object.entries(vt).filter(([v]) => !isResistVar(v)).reduce((s, [, x]) => s + x, 0);
-    return card2(`การสนับสนุนท่อนพันธุ์มันสำปะหลัง${state.district ? ' · อ.' + U.esc(DA.D.dByCode[state.district].name) : ''}`, srcBadge('SUPPORT'), `
+    return card2(`การสนับสนุนท่อนพันธุ์มันสำปะหลัง ทุกปี${state.district ? ' · อ.' + U.esc(DA.D.dByCode[state.district].name) : ''}`, srcBadge('SUPPORT'), `
       <div class="goal-grid">
         <div><span>สนับสนุนทั้งหมด (ทุกปี ทุกพันธุ์)</span><b>${U.fmt(tot.rai, 1)}</b> ไร่ <small>${U.fmt(tot.stalks)} ลำ${tot.farmers ? ' · เกษตรกร ' + U.fmt(tot.farmers) + ' ราย' : ''}</small></div>
         <div><span>นับเข้าเป้าหมาย (ต้านทาน/ทนทาน ปี ${G.supportFromYear}+)</span><b>${U.fmt(tot.goalRai, 1)}</b> ไร่ <small>${U.fmt(tot.goalStalks)} ลำ</small></div>
         <div><span>พันธุ์กลุ่มทั่วไป/อ่อนแอที่สนับสนุน</span><b>${U.fmt(otherRai, 1)}</b> ไร่ <small>ไม่นับเข้าเป้าหมาย</small></div>
       </div>
       <div class="table-wrap"><table class="risk"><thead><tr><th>ปี</th><th>ต้านทาน (ไร่)</th><th>ทนทาน (ไร่)</th><th>รวมต้านทาน+ทนทาน</th><th>ลำ</th><th>สะสม (ไร่)</th><th>พันธุ์อื่น (ไร่)</th></tr></thead><tbody>${supportByYear(state.district).map((o) => `<tr><td>${o.year || '–'}</td><td>${U.fmt(o.res, 1)}</td><td>${U.fmt(o.tol, 1)}</td><td><b>${U.fmt(o.res + o.tol, 1)}</b></td><td>${U.fmt(o.stalks)}</td><td><b>${U.fmt(o.cum, 1)}</b></td><td>${U.fmt(o.oth, 1)}</td></tr>`).join('')}</tbody></table></div>
-      ${programTableHtml()}
       <p class="hint">พันธุ์: ${Object.entries(vt).sort((a, b) => b[1] - a[1]).map(([v, x]) => `${vchip(v)} ${U.fmt(x, 1)} ไร่`).join(' · ')}</p>
       <div class="table-wrap"><table class="risk"><thead><tr><th>โครงการ/แหล่งสนับสนุน</th><th>ปี</th><th>อำเภอ</th><th>พันธุ์</th><th>เกษตรกร</th><th>ไร่</th><th>ลำ</th></tr></thead><tbody>${
         rows.map((p) => `<tr><td class="l" style="white-space:normal">${U.esc(p.project)}</td><td>${[...p.years].sort().join(', ')}</td><td class="l" style="white-space:normal">${[...p.districts].map(U.esc).join(', ')}</td>
@@ -427,14 +429,13 @@ KPP.App = (function () {
       <p class="note">แปลงในระบบติดตามอาจซ้ำกับรายการในทะเบียนการสนับสนุน จึงแสดงแยกและไม่นำมารวมในความก้าวหน้าเป้าหมาย · ${link}</p>`);
   }
 
-  function goalHtml() {
+  function goalCalcHtml() {
     const G = C.CMD_GOAL, g = cmdGoal(state.district);
-    if (!g) return '<p class="hint">ยังไม่มีรายงานระบาดโรคใบด่างสำหรับตั้งเป้าหมาย</p>';
-    const scope = state.district ? 'อ.' + DA.D.dByCode[state.district].name : 'จ.กำแพงเพชร';
+    if (!g) return '';
     const rows = DA.D.districts.map((d) => Object.assign({ code: d.code, name: d.name }, cmdGoal(d.code) || {})).filter((r) => U.isNum(r.base) && r.base > 0).sort((a, b) => b.replant - a.replant);
     const sum = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
     const supD = rows.reduce((s, r) => s + (r.sup ? r.sup.goalRai : 0), 0);
-    return card2(`เป้าหมายลดพื้นที่ระบาดโรคใบด่าง ${U.pct(G.reduce, 0)} · ${U.esc(scope)}`, srcBadge('REPORT'), `
+    return (`
       <div class="goal-grid">
         <div><span>พื้นที่ระบาดฐาน (${thd(g.baseDate)})</span><b>${U.fmt(g.base)}</b> ไร่</div>
         <div><span>เป้าหมาย (ลด ${U.pct(G.reduce, 0)})</span><b>≤ ${U.fmt(g.target)}</b> ไร่ <small>ต้องลด ${U.fmt(g.reduce)} ไร่</small></div>
@@ -448,12 +449,98 @@ KPP.App = (function () {
         <div><span>แปลงขยายพันธุ์ (อัตรา 1:${G.multiplyRatio})</span><b>${U.fmt(g.nursery)}</b> ไร่</div>
         <div><span>สนับสนุนพันธุ์ต้านทาน/ทนทานแล้ว (ปี ${G.supportFromYear}+)</span><b>${U.fmt(g.sup.goalRai, 1)}</b> ไร่ <small>${U.pct(g.supShare, 1)} ของพื้นที่ทดแทน · ${U.fmt(g.sup.goalStalks)} ลำ</small>${bar(g.supShare, '#0f766e')}</div>
       </div>
-      <p class="hint">ปัจจุบันพันธุ์ต้านทาน+ทนทานในผังแปลง ${U.fmt(g.resist)} ไร่ (${U.pct(g.resistPct)}) · แปลงส่งเสริมพันธุ์ ${U.fmt(g.proj, 1)} ไร่ · ${g.rounds < 2 ? 'มีรายงานเพียง 1 รอบ ความก้าวหน้าจะคำนวณเมื่อมีรายงานรอบถัดไป · ' : ''}สมมติฐาน: ปลูกทดแทนแปลงระบาด 1 ไร่ด้วยพันธุ์ต้านทาน/ทนทานจากท่อนพันธุ์สะอาด ลดพื้นที่ระบาด 1 ไร่</p>
+      <p class="hint">ตัวเลขชุดนี้นับเฉพาะการสนับสนุนพันธุ์ปี ${G.supportFromYear}+ (ไม่รวมแปลงส่งเสริม) · ปัจจุบันพันธุ์ต้านทาน+ทนทานในผังแปลง ${U.fmt(g.resist)} ไร่ (${U.pct(g.resistPct)}) · แปลงส่งเสริมพันธุ์ ${U.fmt(g.proj, 1)} ไร่ · ${g.rounds < 2 ? 'มีรายงานเพียง 1 รอบ ความก้าวหน้าจะคำนวณเมื่อมีรายงานรอบถัดไป · ' : ''}สมมติฐาน: ปลูกทดแทนแปลงระบาด 1 ไร่ด้วยพันธุ์ต้านทาน/ทนทานจากท่อนพันธุ์สะอาด ลดพื้นที่ระบาด 1 ไร่</p>
       <div class="table-wrap"><table class="risk" data-click><thead><tr><th>อำเภอ</th><th>ระบาดฐาน</th><th>เป้าหมาย ≤</th><th>ระบาดล่าสุด</th><th>ความก้าวหน้า</th><th>ปลูกทดแทน (ไร่)</th><th>ต้นพันธุ์ (ลำ)</th><th>แปลงขยาย (ไร่)</th><th>สนับสนุนแล้ว (ไร่)</th><th>% ของเป้าทดแทน</th></tr></thead><tbody>${
         rows.map((r) => `<tr data-code="${r.code}" class="${state.district === r.code ? 'sel' : ''}"><td>${U.esc(r.name)}</td><td>${U.fmt(r.base)}</td><td>${U.fmt(r.target)}</td><td>${U.fmt(r.now)}</td><td>${U.pct(r.progress, 0)}</td><td><b>${U.fmt(r.replant)}</b></td><td>${U.fmtCompact(r.stalks)}</td><td>${U.fmt(r.nursery)}</td><td>${U.fmt(r.sup.goalRai, 1)}</td><td>${U.pct(r.supShare, 1)}</td></tr>`).join('')
       }<tr class="total"><td><b>รวม</b></td><td>${U.fmt(sum('base'))}</td><td>${U.fmt(sum('target'))}</td><td>${U.fmt(sum('now'))}</td><td></td><td><b>${U.fmt(sum('replant'))}</b></td><td>${U.fmtCompact(sum('stalks'))}</td><td>${U.fmt(sum('nursery'))}</td><td>${U.fmt(supD, 1)}</td><td>${U.pct(U.safeDiv(supD, sum('replant')), 1)}</td></tr></tbody></table></div>
-      ${!state.district && g.sup.goalRai > supD + 0.01 ? `<p class="note">ตารางรายอำเภอไม่รวม ${U.fmt(g.sup.goalRai - supD, 1)} ไร่ที่ไม่ระบุอำเภอ (ยอดระดับจังหวัดด้านบนรวมแล้ว)</p>` : ''}`)
-      + supportHtml() + plotMonitorHtml();
+      ${!state.district && g.sup.goalRai > supD + 0.01 ? `<p class="note">ตารางรายอำเภอไม่รวม ${U.fmt(g.sup.goalRai - supD, 1)} ไร่ที่ไม่ระบุอำเภอ (ยอดระดับจังหวัดด้านบนรวมแล้ว)</p>` : ''}`);
+  }
+
+
+  /* ---------- โครงแท็บแบบอ่านง่าย (v4.17): บรรทัดสรุปบนสุด 1 บรรทัด + ส่วนรายละเอียดพับเก็บ
+     สถานะเปิด/ปิดจำไว้ใน OPEN เพื่อไม่ให้พับกลับเมื่อเปลี่ยนอำเภอ/ปี ---------- */
+  const OPEN = new Set();
+  const lede = (html) => `<p class="lede">${html}</p>`;
+  const more = (k, title, body) => (body ? `<details class="more" data-k="${k}"${OPEN.has(k) ? ' open' : ''}><summary>${title}</summary><div class="more-b">${body}</div></details>` : '');
+  const scopeName = () => (state.district ? 'อ.' + DA.D.dByCode[state.district].name : 'ทั้งจังหวัด');
+  function goalRows() {
+    return DA.D.districts.map((d) => {
+      const g = cmdGoal(d.code);
+      if (!g || !U.isNum(g.base) || g.base <= 0) return null;
+      const done = doneTotal(d.code).lo;
+      return Object.assign({}, g, { code: d.code, name: d.name, done, left: Math.max(0, g.replant - done), share: g.replant > 0 ? Math.min(1, U.safeDiv(done, g.replant) || 0) : 1 });
+    }).filter(Boolean).sort((a, b) => b.replant - a.replant);
+  }
+
+  function goalHtml() {
+    const G = C.CMD_GOAL, g = cmdGoal(state.district);
+    if (!g) return '<p class="hint">ยังไม่มีรายงานระบาดโรคใบด่างสำหรับตั้งเป้าหมาย</p>';
+    const rows = goalRows(), done = doneTotal(state.district).lo;
+    const share = g.replant > 0 ? Math.min(1, U.safeDiv(done, g.replant) || 0) : 1;
+    const lag = rows.filter((r) => r.left > 0).sort((a, b) => b.left - a.left).slice(0, 3);
+    const sc = U.esc(scopeName());
+    const head = g.replant > 0
+      ? `<b>${sc}</b> ต้องเปลี่ยนเป็นพันธุ์ทนโรค <b>${U.fmt(g.replant)}</b> ไร่ · ทำแล้ว <b>${U.fmt(done)}</b> ไร่ (<b>${U.pct(share, 1)}</b>)${!state.district && lag.length ? ` · อำเภอที่ต้องเร่ง: <b>${lag.map((r) => U.esc(r.name)).join(', ')}</b>` : ''}`
+      : `<b>${sc}</b> พื้นที่ระบาดอยู่ในเป้าหมายแล้ว (ไม่เกิน ${U.fmt(g.target)} ไร่)`;
+    const N = 5, all = OPEN.has('goalAll');
+    const tr = (r, i) => `<tr data-code="${r.code}" class="${state.district === r.code ? 'sel' : ''}${i >= N && !all && state.district !== r.code ? ' xrow' : ''}"><td class="l">${U.esc(r.name)}</td><td>${U.fmt(r.now)}</td><td><b>${U.fmt(r.replant)}</b></td><td>${U.fmt(r.done)}</td>
+      <td class="pcell"><span>${r.replant > 0 ? U.pct(r.share, 0) : 'ถึงเป้า'}</span>${bar(r.share, r.share >= 0.75 ? 'var(--good)' : r.share >= 0.25 ? 'var(--warning)' : 'var(--critical)')}</td></tr>`;
+    const sum = (k) => rows.reduce((t, r) => t + (r[k] || 0), 0);
+    return lede(head) + card2(`เป้าหมายลดพื้นที่ระบาดโรคใบด่าง ${U.pct(G.reduce, 0)} · ${sc}`, srcBadge('REPORT'), `
+      <div class="goal-grid">
+        <div><span>ระบาดล่าสุด (${thd(g.nowDate)})</span><b>${U.fmt(g.now)}</b> ไร่ <small>เป้าหมาย ≤ ${U.fmt(g.target)} ไร่</small></div>
+        <div><span>ต้องปลูกพันธุ์ทนโรคแทน</span><b>${U.fmt(g.replant)}</b> ไร่</div>
+        <div><span>ทำแล้ว (แจกพันธุ์ + แปลงส่งเสริม)</span><b>${U.fmt(done)}</b> ไร่ <small>${U.pct(share, 1)}</small>${bar(share, '#0f766e')}</div>
+      </div>
+      ${rows.length > 1 ? `<div class="table-wrap"><table class="risk slim" data-click><thead><tr><th>อำเภอ</th><th>ระบาดล่าสุด (ไร่)</th><th>ต้องเปลี่ยนพันธุ์ (ไร่)</th><th>ทำแล้ว (ไร่)</th><th style="min-width:110px">ความคืบหน้า</th></tr></thead><tbody>${
+        rows.map(tr).join('')}<tr class="total"><td class="l"><b>รวม</b></td><td>${U.fmt(sum('now'))}</td><td><b>${U.fmt(sum('replant'))}</b></td><td>${U.fmt(sum('done'))}</td><td></td></tr></tbody></table></div>
+      ${rows.length > N ? `<p class="more-rows"><button class="btn sm" data-ktoggle="goalAll">${all ? 'ย่อเหลือ ' + N + ' อำเภอ ▴' : 'ดูทั้ง ' + rows.length + ' อำเภอ ▾'}</button></p>` : ''}` : ''}
+      <p class="note">ทำแล้ว = พื้นที่พันธุ์ต้านทาน/ทนทานจากการแจกพันธุ์ทุกปี และแปลงส่งเสริม (ตัดซ้ำรายอำเภอ) · คลิกแถวเพื่อดูรายอำเภอ</p>`)
+      + more('goalCalc', 'รายละเอียดการคำนวณ: ฐาน · ต้นพันธุ์ · แปลงขยาย', goalCalcHtml());
+  }
+
+  function areaHtml() {
+    const a = DA.agg(state.year, f()), sc = U.esc(scopeName());
+    let head;
+    if (!U.isNum(a.cmd)) head = `ปี ${state.year} ยังไม่มีรายงานพื้นที่ระบาดโรคใบด่าง${state.district ? ' ของ ' + sc : ''}`;
+    else {
+      head = `<b>${sc}</b> ระบาด <b>${U.fmt(a.cmd)}</b> ไร่ = <b>${U.pct(a.cmdPct)}</b> ของพื้นที่ปลูก ${status(a.cmdSeverity)}`;
+      if (!state.district) {
+        const top = DA.cmdMatrix(state.year, null).filter((r) => U.isNum(r.cmd) && r.cmd > 0).sort((x, y) => y.cmd - x.cmd).slice(0, 3);
+        if (top.length) head += ` · ระบาดมากสุด: ${top.map((r) => `<b>${U.esc(r.name)}</b> ${U.fmt(r.cmd)} ไร่`).join(', ')}`;
+      } else {
+        const P = DA.agg(state.year, {});
+        if (U.isNum(P.cmdPct)) head += ` · ทั้งจังหวัด ${U.pct(P.cmdPct)}`;
+      }
+    }
+    return lede(head)
+      + card2('พื้นที่ปลูก · พื้นที่ระบาด · พันธุ์ต้านทาน/ทนทาน', `<div class="seg" id="cmdSeg"><button data-mode="rai" class="${state.cmdMode === 'rai' ? 'on' : ''}">ไร่</button><button data-mode="pct" class="${state.cmdMode === 'pct' ? 'on' : ''}">% ของพื้นที่ปลูก</button></div>`,
+        `<div class="chart-legend" id="cmdLegend"></div><div class="chart-box tall"><canvas id="chCmdCompare"></canvas></div><p class="note">${state.district ? 'รายตำบล — พื้นที่ระบาดมีในรายงานระดับอำเภอเท่านั้น (ตำบลแสดงเฉพาะพันธุ์) · ' : 'รายอำเภอ · '}% ระบาดคิดจากพื้นที่ปลูกตามรายงานโรค · % พันธุ์คิดจากผังแปลงดิจิทัล · คลิกแท่งเพื่อเจาะลึก</p>`)
+      + more('cmdTbl', `ตารางการจัดการราย${unitWord()} (ดัชนี · กลุ่มพันธุ์ · มาตรการ)`, cmdTableHtml())
+      + more('cmdCharts', 'กราฟเพิ่มเติม: แนวโน้มรอบรายงาน · อายุพืช · กลุ่มพันธุ์',
+        card2('แนวโน้มการระบาดตามรอบรายงาน', srcBadge('REPORT'), `<div class="chart-box short"><canvas id="chCmdHist"></canvas></div><p class="note" id="histNote"></p>`)
+        + card2('พื้นที่ระบาดรายอำเภอ แยกตามอายุพืช (ไร่)', srcBadge('REPORT'), '<div class="chart-legend" id="ageStackLegend"></div><div class="chart-box tall"><canvas id="chAgeStack"></canvas></div>')
+        + card2('สัดส่วนกลุ่มพันธุ์ต่อโรคใบด่าง (% ของพื้นที่ขึ้นทะเบียน)', srcBadge('PARCEL'), '<div class="chart-legend" id="cmdVarLegend"></div><div class="chart-box tall"><canvas id="chCmdVar"></canvas></div>')
+        + card2('พันธุ์ที่ปลูกและกลุ่มความต้านทาน', '', '<div class="chart-legend" id="cmdVarLegend2"></div><div class="chart-box"><canvas id="chCmdVarList"></canvas></div>'));
+  }
+
+  function seedHtml() {
+    const P = programYear(state.district), t = P.tot, tot = supportSum(state.district), done = doneTotal(state.district).lo, sc = U.esc(scopeName());
+    const head = `<b>${sc}</b> มีพันธุ์ต้านทาน/ทนทานจากการแจกพันธุ์และแปลงส่งเสริมแล้ว <b>${U.fmt(done)}</b> ไร่ (นับเข้าเป้า)`
+      + (t.plots ? ` · ปี ${P.year} ส่งเสริม <b>${U.fmt(t.plots)}</b> แปลง ${U.fmt(t.rai, 1)} ไร่` : '');
+    return lede(head) + card2(`การแจกพันธุ์และแปลงส่งเสริม · ${sc}`, srcBadge('SUPPORT'), `
+      <div class="goal-grid">
+        <div><span>แจกท่อนพันธุ์ (ทุกปี ทุกพันธุ์)</span><b>${U.fmt(tot.rai, 1)}</b> ไร่ <small>${U.fmtCompact(tot.stalks)} ลำ</small></div>
+        <div><span>นับเข้าเป้าหมาย (ตัดซ้ำ)</span><b>${U.fmt(done)}</b> ไร่</div>
+        <div><span>แปลงส่งเสริม CassavaPlot ปี ${P.year}</span><b>${U.fmt(t.pmPlots)}</b> แปลง <small>${U.fmt(t.pmRai, 1)} ไร่</small></div>
+        <div><span>โครงการอื่น ปี ${P.year}</span><b>${U.fmt(t.oPlots)}</b> แปลง <small>${U.fmt(t.oRai, 1)} ไร่</small></div>
+      </div>
+      ${programTableHtml() || '<p class="hint">ยังไม่มีแปลงส่งเสริม/โครงการสนับสนุนในปีนี้</p>'}`)
+      + more('seedHow', 'ชื่อโครงการและวิธีนับแปลง', programTableHtml('how'))
+      + more('seedSup', 'การสนับสนุนท่อนพันธุ์ทุกปี (รายปี · รายโครงการ)', supportHtml())
+      + more('seedPm', 'ระบบติดตามแปลง CassavaPlot Monitor', plotMonitorHtml())
+      + more('seedProj', 'แปลงส่งเสริมพันธุ์รายตำบล', projTableHtml())
+      + more('seedTrend', 'แนวโน้มพันธุ์จากผังแปลงหลายปี', trendHtml());
   }
 
   /* ข้อมูลสดจาก CassavaPlot Monitor: ดึงเมื่อเปิดหน้า ถ้าไม่สำเร็จใช้ข้อมูลรอบล่าสุดใน data/reports.js
@@ -516,19 +603,12 @@ KPP.App = (function () {
     },
     cmd: {
       tabs: [
-        { id: 'goal', label: `🎯 เป้าหมายลดระบาด ${Math.round(C.CMD_GOAL.reduce * 100)}%`, html: goalHtml },
-        { id: 'cmp', label: 'กราฟเปรียบเทียบ', html: () => card2('พื้นที่ปลูก · พื้นที่ระบาด · พันธุ์ต้านทาน/ทนทาน', `<div class="seg" id="cmdSeg"><button data-mode="rai" class="${state.cmdMode === 'rai' ? 'on' : ''}">ไร่</button><button data-mode="pct" class="${state.cmdMode === 'pct' ? 'on' : ''}">% ของพื้นที่ปลูก</button></div>`,
-            `<div class="chart-legend" id="cmdLegend"></div><div class="chart-box tall"><canvas id="chCmdCompare"></canvas></div><p class="note">${state.district ? 'รายตำบล — พื้นที่ระบาดมีในรายงานระดับอำเภอเท่านั้น (ตำบลแสดงเฉพาะพันธุ์) · ' : 'รายอำเภอ · '}% ระบาดคิดจากพื้นที่ปลูกตามรายงานโรค · % พันธุ์คิดจากผังแปลงดิจิทัล · คลิกแท่งเพื่อเจาะลึก</p>`)
-            + card2('แนวโน้มการระบาดตามรอบรายงาน', srcBadge('REPORT'), `<div class="chart-box short"><canvas id="chCmdHist"></canvas></div><p class="note" id="histNote"></p>`)
-            + card2('พื้นที่ระบาดรายอำเภอ แยกตามอายุพืช (ไร่)', srcBadge('REPORT'), '<div class="chart-legend" id="ageStackLegend"></div><div class="chart-box tall"><canvas id="chAgeStack"></canvas></div>')
-            + card2('สัดส่วนกลุ่มพันธุ์ต่อโรคใบด่าง (% ของพื้นที่ขึ้นทะเบียน)', srcBadge('PARCEL'), '<div class="chart-legend" id="cmdVarLegend"></div><div class="chart-box tall"><canvas id="chCmdVar"></canvas></div>')
-            + card2('พันธุ์ที่ปลูกและกลุ่มความต้านทาน', '', '<div class="chart-legend" id="cmdVarLegend2"></div><div class="chart-box"><canvas id="chCmdVarList"></canvas></div>'),
+        { id: 'goal', label: `🎯 เป้าหมาย ${Math.round(C.CMD_GOAL.reduce * 100)}%`, html: goalHtml },
+        { id: 'area', label: 'พื้นที่ระบาด', html: areaHtml,
           after: () => { CH.cmdCompare(state, state.cmdMode); CH.cmdHistory(state); CH.cmdAgeStack(state); CH.cmdVarietyStack(state); CH.varietyClasses(state, 'chCmdVarList', 'cmdVarLegend2'); } },
-        { id: 'tbl', label: 'ตารางการจัดการ', html: cmdTableHtml },
-        { id: 'proj', label: 'แปลงส่งเสริมพันธุ์', html: projTableHtml },
-        { id: 'trend', label: 'แนวโน้มพันธุ์หลายปี', html: trendHtml },
-        { id: 'audit', label: '🔐 ตรวจสอบพันธุ์', staff: true, html: varietyAuditHtml },
-        { id: 'rec', label: 'แนวทางจัดการ', html: cmdRecHtml }
+        { id: 'seed', label: 'การแจกพันธุ์และแปลงส่งเสริม', html: seedHtml },
+        { id: 'rec', label: 'แนวทางจัดการ', html: cmdRecHtml },
+        { id: 'audit', label: '🔐 ตรวจสอบพันธุ์', staff: true, html: varietyAuditHtml }
       ]
     },
     rootrot: {
@@ -1056,11 +1136,12 @@ KPP.App = (function () {
     const top = rows.filter((r) => r.cmdLevel.key === 'critical' || r.cmdLevel.key === 'serious');
     const uw = state.district ? 'ต.' : 'อ.';
     const vlist = (k) => DA.allVarieties().filter((v) => DA.varietyClass(v) === k).map((v) => v.replace(/^พันธุ์\s*/, '')).join(', ') || '–';
-    return `<div class="ins critical"><h4>🎯 พื้นที่เป้าหมายเร่งด่วน (${top.length})</h4>${top.length ? `<ul>${top.slice(0, 8).map((r) => `<li><b>${uw}${U.esc(r.name)}</b> ดัชนี ${r.cmdIndex} (${r.cmdLevel.label}) · ระบาด ${U.pct(r.cmdPct)} · อ่อนแอ ${U.pct(r.susceptiblePct)} · ต้านทาน+ทนทาน ${U.pct(r.resistPct)}</li>`).join('')}</ul><div class="chips">${top.map((r) => `<span class="chip" data-code="${r.code}">${uw}${U.esc(r.name)}</span>`).join('')}</div>` : '<p>ไม่มีพื้นที่ระดับสูง/วิกฤต</p>'}</div>
-      <div class="ins"><h4>🛡️ แผนทดแทนพันธุ์ ${srcBadge('PARCEL')}</h4>${(() => { const g = cmdGoal(state.district); return g ? `<p>เป้าหมายลดพื้นที่ระบาด ${U.pct(C.CMD_GOAL.reduce, 0)}: ปลูกพันธุ์ต้านทาน/ทนทานทดแทนในพื้นที่ระบาด <b>${U.fmt(g.replant)}</b> ไร่ · ต้นพันธุ์ ≈ <b>${U.fmtCompact(g.stalks)}</b> ลำ (≈ ${U.fmtCompact(g.cuttings)} ท่อน) · สนับสนุนแล้ว ${U.fmt(g.sup.goalRai)} ไร่ · แปลงขยายพันธุ์ ≈ ${U.fmt(g.nursery)} ไร่</p>` : ''; })()}<p class="hint">ปัจจุบันต้านทาน ${U.fmt(a.resistant)} ไร่ + ทนทาน ${U.fmt(a.tolerant)} ไร่ = ${U.pct(a.resistPct)} ของผังแปลง · รายละเอียดรายอำเภอดูแท็บ "เป้าหมายลดระบาด"</p></div>
-      <div class="ins"><h4>🌱 กลุ่มพันธุ์ที่ใช้ในการวิเคราะห์</h4><ul>
+    return lede(top.length ? `ทำก่อน: <b>${top.slice(0, 3).map((r) => uw + U.esc(r.name)).join(', ')}</b> (ระดับสูง/วิกฤต ${top.length} แห่ง) → ใช้ท่อนพันธุ์สะอาดพันธุ์ต้านทาน/ทนทาน และถอนทำลายต้นเป็นโรคทันที` : 'ไม่มีพื้นที่ระดับสูง/วิกฤต → เน้นเฝ้าระวังและใช้ท่อนพันธุ์สะอาด')
+      + `<div class="ins critical"><h4>🎯 พื้นที่เป้าหมายเร่งด่วน (${top.length})</h4>${top.length ? `<ul>${top.slice(0, 8).map((r) => `<li><b>${uw}${U.esc(r.name)}</b> ดัชนี ${r.cmdIndex} (${r.cmdLevel.label}) · ระบาด ${U.pct(r.cmdPct)} · อ่อนแอ ${U.pct(r.susceptiblePct)} · ต้านทาน+ทนทาน ${U.pct(r.resistPct)}</li>`).join('')}</ul><div class="chips">${top.map((r) => `<span class="chip" data-code="${r.code}">${uw}${U.esc(r.name)}</span>`).join('')}</div>` : '<p>ไม่มีพื้นที่ระดับสูง/วิกฤต</p>'}</div>
+      <div class="ins"><h4>🛡️ แผนทดแทนพันธุ์ ${srcBadge('PARCEL')}</h4>${(() => { const g = cmdGoal(state.district); return g ? `<p>เป้าหมายลดพื้นที่ระบาด ${U.pct(C.CMD_GOAL.reduce, 0)}: ปลูกพันธุ์ต้านทาน/ทนทานทดแทนในพื้นที่ระบาด <b>${U.fmt(g.replant)}</b> ไร่ · ต้นพันธุ์ ≈ <b>${U.fmtCompact(g.stalks)}</b> ลำ (≈ ${U.fmtCompact(g.cuttings)} ท่อน) · สนับสนุนแล้ว ${U.fmt(g.sup.goalRai)} ไร่ · แปลงขยายพันธุ์ ≈ ${U.fmt(g.nursery)} ไร่</p>` : ''; })()}<p class="hint">ปัจจุบันต้านทาน ${U.fmt(a.resistant)} ไร่ + ทนทาน ${U.fmt(a.tolerant)} ไร่ = ${U.pct(a.resistPct)} ของผังแปลง · รายละเอียดรายอำเภอดูแท็บ "เป้าหมาย ${Math.round(C.CMD_GOAL.reduce * 100)}%"</p></div>`
+      + more('recVar', '🌱 กลุ่มพันธุ์ที่ใช้ในการวิเคราะห์', `<ul class="plain">
         ${C.VARIETY_CLASSES.map((v) => `<li><span class="vclass-chip" style="background:${v.color}">${v.label}</span> ${U.esc(vlist(v.key))}</li>`).join('')}</ul>
-        <p class="hint">แก้ไข/เพิ่มพันธุ์ใหม่ได้ที่ นำเข้าข้อมูล › พันธุ์ &amp; ตั้งค่า</p></div>
+        <p class="hint">แก้ไข/เพิ่มพันธุ์ใหม่ได้ที่ นำเข้าข้อมูล › พันธุ์ &amp; ตั้งค่า</p>`) + `
       <div class="ins"><h4>📋 มาตรการจัดการโรคใบด่างมันสำปะหลัง</h4><ul>
         <li>ใช้ท่อนพันธุ์สะอาดจากแหล่งที่ไม่มีโรค และพันธุ์ต้านทาน/ทนทาน</li>
         <li>สำรวจแปลงสม่ำเสมอ (ทุก 1–2 สัปดาห์ในช่วงอายุ 1–4 เดือน) และรายงานผ่านระบบ</li>
@@ -1278,8 +1359,12 @@ KPP.App = (function () {
       M.layers.choro.metric = b.dataset.metric; M.layers.choro.on = true; M.refresh();
     });
     $('sideTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
+    // จำสถานะส่วนพับเก็บ (toggle ไม่ bubble จึงฟังแบบ capture)
+    $('sideBody').addEventListener('toggle', (e) => { const d = e.target; if (d && d.matches && d.matches('details[data-k]')) { if (d.open) OPEN.add(d.dataset.k); else OPEN.delete(d.dataset.k); } }, true);
     $('sideBody').addEventListener('click', (e) => {
       if (e.target.closest('[data-pm-retry]')) { loadPlotMonitor(true); return; }
+      const kt = e.target.closest('[data-ktoggle]');
+      if (kt) { const k = kt.dataset.ktoggle; if (OPEN.has(k)) OPEN.delete(k); else OPEN.add(k); renderSide(); return; }
       const seg = e.target.closest('#cmdSeg button');
       if (seg) { state.cmdMode = seg.dataset.mode; document.querySelectorAll('#cmdSeg button').forEach((x) => x.classList.toggle('on', x === seg)); CH.cmdCompare(state, state.cmdMode); return; }
       const chip = e.target.closest('.chip[data-code], .plan-row[data-code]');
