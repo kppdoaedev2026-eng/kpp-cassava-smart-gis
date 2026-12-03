@@ -497,9 +497,9 @@ KPP.App = (function () {
         { id: 'exec', label: '⭐ สรุปผู้บริหาร', html: execHtml },
         { id: 'sum', label: 'บทสรุป', html: () => summaryHtml() },
         { id: 'ov', label: 'กราฟภาพรวม', html: () => card2('เปรียบเทียบรายพื้นที่', `<span class="sub">${state.district ? 'รายตำบล' : 'รายอำเภอ'} · ปี ${state.year} · ไร่</span>`, '<div class="chart-legend" id="cmpLegend"></div><div class="chart-box tall"><canvas id="chCompare"></canvas></div>')
-            + `<div class="grid2">${card2('พื้นที่ระบาดใบด่างตามอายุพืช', srcBadge('REPORT'), '<div class="chart-legend" id="ageLegend"></div><div class="chart-box"><canvas id="chDonut"></canvas></div><p class="note" id="ageSub"></p>')}
-              ${card2('พันธุ์ที่ปลูก (ทะเบียน 2569)', srcBadge('PARCEL'), '<div class="chart-legend" id="varLegend"></div><div class="chart-box"><canvas id="chVariety"></canvas></div>')}</div>`
-            + card2('แนวโน้มพื้นที่และผลผลิต (สถิติทางการ + ทะเบียน 2569)', '<span class="sub" id="trendSub"></span>', `<div class="grid2 tight"><div><div class="mini-h">ผลผลิตเฉลี่ย (กก./ไร่)</div><div class="chart-box short"><canvas id="chTrendYield"></canvas></div></div><div><div class="mini-h">พื้นที่ปลูก (ไร่) · เส้นประ = ทะเบียนเกษตรกร 2569</div><div class="chart-box short"><canvas id="chTrendCmd"></canvas></div></div></div>`),
+            + card2('พื้นที่ระบาดใบด่างตามอายุพืช', srcBadge('REPORT'), '<div class="chart-legend" id="ageLegend"></div><div class="chart-box"><canvas id="chDonut"></canvas></div><p class="note" id="ageSub"></p>')
+            + card2('พันธุ์ที่ปลูก (ทะเบียน 2569)', srcBadge('PARCEL'), '<div class="chart-legend" id="varLegend"></div><div class="chart-box"><canvas id="chVariety"></canvas></div>')
+            + card2('แนวโน้มพื้นที่และผลผลิต (สถิติทางการ + ทะเบียน 2569)', '<span class="sub" id="trendSub"></span>', `<div class="grid2 tight trend-pair"><div><div class="mini-h">ผลผลิตเฉลี่ย (กก./ไร่)</div><div class="chart-box short"><canvas id="chTrendYield"></canvas></div></div><div><div class="mini-h">พื้นที่ปลูก (ไร่) · เส้นประ = ทะเบียนเกษตรกร 2569</div><div class="chart-box short"><canvas id="chTrendCmd"></canvas></div></div></div>`),
           after: () => CH.overview(state) },
         { id: 'plan', label: 'แผนปฏิบัติการ', html: planHtml },
         { id: 'risk', label: 'ตารางความเสี่ยง', html: riskTableHtml },

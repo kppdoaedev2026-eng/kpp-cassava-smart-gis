@@ -1,16 +1,15 @@
 /* ---------- หน้าตาแบบใหม่ (ตัวอย่าง) + เปรียบเทียบอำเภอ ----------
-   เปิดด้วย ?ui=2 (จำไว้ในเบราว์เซอร์) · ปิดด้วย ?ui=1 · หน้าเว็บปกติไม่เปลี่ยนจนกว่าจะเปิดใช้เป็นค่าเริ่มต้น
+   เป็นค่าเริ่มต้นแล้ว (v4.16) · ?ui=1 กลับแบบเดิม · ?ui=2 กลับมาแบบใหม่
    การเปรียบเทียบใช้เฉพาะข้อมูลปีเดียวกัน (2569) และผลผลิตต่อไร่จากสถิติทางการปีล่าสุด — ไม่เทียบทะเบียน 2569 กับสถิติทางการ */
 window.KPP = window.KPP || {};
 KPP.UI2 = (function () {
-  let on = false;
+  // หน้าตาใหม่เป็นค่าเริ่มต้นตั้งแต่ v4.16 · ?ui=1 = กลับแบบเดิม (จำไว้) · ?ui=2 = กลับมาแบบใหม่
   try {
     const q = new URLSearchParams(location.search).get('ui');
-    if (q === '2') localStorage.setItem('kpp.ui', '2');
-    if (q === '1') localStorage.removeItem('kpp.ui');
-    on = q === '2' || (q !== '1' && localStorage.getItem('kpp.ui') === '2');
-  } catch (e) { on = new URLSearchParams(location.search).get('ui') === '2'; }
-  return on;
+    if (q === '1') localStorage.setItem('kpp.ui', '1');
+    if (q === '2') localStorage.removeItem('kpp.ui');
+    return q === '2' || (q !== '1' && localStorage.getItem('kpp.ui') !== '1');
+  } catch (e) { return new URLSearchParams(location.search).get('ui') !== '1'; }
 })();
 
 KPP.Compare = (function () {

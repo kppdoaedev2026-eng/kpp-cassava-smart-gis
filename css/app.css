@@ -657,3 +657,9 @@ body.ui2 .card, body.ui2 .side .card { border-radius: 14px; box-shadow: 0 1px 2p
 .cmp-avg { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--text-2); }
 .cmp-note { margin-top: 14px; font-size: .76rem; color: var(--text-3); }
 @media (max-width: 640px) { .cmp-r { grid-template-columns: 96px 1fr 60px; } .cmp-table tbody th { min-width: 120px; } }
+
+/* กราฟในแผงด้านล่าง: ห้ามล้นเซลล์ · การ์ดที่มีกราฟคู่ (แนวโน้ม) กินเต็มแถว (v4.16) */
+.grid2 > * { min-width: 0; }
+.chart-card, .chart-box { min-width: 0; }
+.chart-box canvas { max-width: 100%; }
+.side-body > .card:has(.trend-pair) { grid-column: 1 / -1; }
