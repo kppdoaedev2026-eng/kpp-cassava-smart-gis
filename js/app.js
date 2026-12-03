@@ -18,6 +18,7 @@ KPP.App = (function () {
     buildFilters();
     bindUI();
     bindKInfo();
+    if (KPP.Compare) KPP.Compare.init();
     const saved = U.store('kpp.module');
     setModule(MODULES[saved] ? saved : 'overview', true);
     const P = DA.D.P;
@@ -112,7 +113,7 @@ KPP.App = (function () {
     return `<article class="kpi" style="--accent:${o.accent}">
     <div class="kpi-top"><span class="kpi-label">${o.label}</span>${i >= 0 ? `<button type="button" class="kpi-i" data-ki="${i}" aria-label="รายละเอียดและที่มา: ${U.esc(o.label)}" title="รายละเอียดและที่มาของตัวเลข">ⓘ</button>` : ''}</div>
     <div class="kpi-value">${o.value}<span class="kpi-unit">${o.unit || ''}</span></div>
-    ${o.sub || o.chip || o.bar ? `<div class="kpi-sub">${o.chip || ''}${o.sub ? `<span>${o.sub}</span>` : ''}${o.bar || ''}</div>` : ''}</article>`;
+    ${o.sub || o.chip || o.bar ? `<div class="kpi-sub">${o.chip || ''}${o.sub ? `<span>${o.sub}</span>` : ''}${o.bar || ''}</div>` : ''}${o.vs ? `<div class="kpi-vs">${o.vs}</div>` : ''}</article>`;
   };
   const kchip = (cls, txt) => `<span class="kchip ${cls}">${txt}</span>`;
   const li = (...xs) => { const a = xs.filter(Boolean); return a.length ? `<ul>${a.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''; };
@@ -150,11 +151,22 @@ KPP.App = (function () {
     KINFO = [];
     const pop = $('kpiPop'); if (pop) pop.hidden = true;
     const a = DA.agg(state.year, f()), Y = state.year;
+    // ตัวอย่างหน้าตาใหม่ (?ui=2): เทียบกับระดับบน — เลือกอำเภอ → เทียบทั้งจังหวัด · เลือกตำบล → เทียบทั้งอำเภอ (ปีเดียวกันเท่านั้น)
+    const PF = state.tambon ? { district: state.district } : {}, PVN = state.tambon ? 'ทั้งอำเภอ' : 'ทั้งจังหวัด';
+    const PV = KPP.UI2 && state.district ? DA.agg(Y, PF) : null;
+    const vs = (v, pv, good, isPct) => {
+      if (!PV || !U.isNum(v) || !U.isNum(pv)) return '';
+      const d = v - pv;
+      if (Math.abs(d) < (isPct ? 0.0005 : 0.5)) return `<span class="kvs">ใกล้เคียง${PVN}</span>`;
+      const better = good ? (d > 0) === (good > 0) : null;
+      return `<span class="kvs ${better === null ? '' : better ? 'good' : 'bad'}">${d > 0 ? '▲ สูงกว่า' : '▼ ต่ำกว่า'}${PVN} (${isPct ? U.pct(pv) : U.fmt(pv)})</span>`;
+    };
+    const vsk = (k, good, isPct = true) => (PV ? vs(a[k], PV[k], good, isPct) : '');
     const cmdCard = () => card({ accent: 'var(--critical)', label: 'พื้นที่เป็นโรคใบด่าง', value: U.fmt(a.cmd), unit: 'ไร่',
       chip: U.isNum(a.cmd) ? status(a.cmdSeverity) : '',
       sub: U.isNum(a.cmd) ? `${U.pct(a.cmdPct)} ของพื้นที่ปลูก` : (Y === 2569 ? 'ยังไม่มีผลสำรวจ' : 'มีข้อมูลเฉพาะปี 2569'),
       info: li(a.cmdFarmers && `เกษตรกรที่พบโรค ${U.fmt(a.cmdFarmers)} ราย`, cmdDelta() && `เทียบกับรอบสำรวจก่อน: ${cmdDelta()}`,
-        'ร้อยละ = พื้นที่ระบาด ÷ พื้นที่ปลูกตามรายงานสำรวจโรค · ระดับความรุนแรงตัดตามร้อยละนี้'), src: a.src.disease });
+        'ร้อยละ = พื้นที่ระบาด ÷ พื้นที่ปลูกตามรายงานสำรวจโรค · ระดับความรุนแรงตัดตามร้อยละนี้'), src: a.src.disease, vs: vsk('cmdPct', -1) });
     let h = '';
     if (state.module === 'overview') {
       const yo = DA.yoy(Y, f()), reg2569 = Y === 2569 && a.hh;
@@ -166,17 +178,18 @@ KPP.App = (function () {
         + (() => {
           const now = U.isNum(a.production), ly = lastOfficialYear(), o = now ? a : DA.agg(ly, f());
           return card({ accent: 'var(--gold)', label: now ? 'ผลผลิตรวม' : `ผลผลิตล่าสุด (ปี ${ly})`, value: U.fmt(o.production), unit: 'ตัน', sub: `เฉลี่ย ${U.fmt(o.yield)} กก./ไร่`,
-            info: li('ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว', !now && `ปี ${Y} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงปีล่าสุดที่มี (${ly})`), src: now ? a.src.prod : 'OFFICIAL' });
+            info: li('ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว', !now && `ปี ${Y} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงปีล่าสุดที่มี (${ly})`), src: now ? a.src.prod : 'OFFICIAL',
+            vs: PV ? vs(o.yield, DA.agg(now ? Y : ly, PF).yield, 1, false) : '' });
         })()
         + cmdCard()
         + (reg2569 && U.isNum(a.coverage) ? card({ accent: '#2a78d6', label: 'ขึ้นทะเบียนแล้ว', value: U.pct(a.coverage, 0), unit: 'ของพื้นที่ปลูก',
           sub: `ยังไม่ขึ้นทะเบียน ${U.fmt(a.regGap)} ไร่`, bar: bar(Math.min(1, a.coverage), '#2a78d6'),
-          info: li(`ทะเบียน ${U.fmt(a.planted)} ไร่ จากพื้นที่ปลูกตามรายงาน ${U.fmt(a.standing)} ไร่`, 'ตัวเลขที่คิดจากทะเบียน (พันธุ์ น้ำท่วม ดิน) จะต่ำกว่าพื้นที่จริงตามสัดส่วนนี้'), src: 'REGISTRY' }) : '')
+          info: li(`ทะเบียน ${U.fmt(a.planted)} ไร่ จากพื้นที่ปลูกตามรายงาน ${U.fmt(a.standing)} ไร่`, 'ตัวเลขที่คิดจากทะเบียน (พันธุ์ น้ำท่วม ดิน) จะต่ำกว่าพื้นที่จริงตามสัดส่วนนี้'), src: 'REGISTRY', vs: vsk('coverage', 1) }) : '')
         + card({ accent: '#1a7f37', label: 'ปลูกพันธุ์ทนโรคแล้ว', value: U.fmt(a.resist), unit: 'ไร่',
           sub: U.isNum(a.resist) ? `${U.pct(a.resistPct)} ของพื้นที่ขึ้นทะเบียน` : 'มีข้อมูลเฉพาะปี 2569', bar: U.isNum(a.resist) ? bar(a.resistPct / 0.3, '#1a7f37') : '',
-          info: li(U.isNum(a.resist) && `พันธุ์ต้านทาน (อิทธิ 1–3) ${U.fmt(a.resistant)} ไร่ · พันธุ์ทนทาน ${U.fmt(a.tolerant)} ไร่`, 'แถบสีเต็มเมื่อถึง 30% ของพื้นที่'), src: a.src.resist })
+          info: li(U.isNum(a.resist) && `พันธุ์ต้านทาน (อิทธิ 1–3) ${U.fmt(a.resistant)} ไร่ · พันธุ์ทนทาน ${U.fmt(a.tolerant)} ไร่`, 'แถบสีเต็มเมื่อถึง 30% ของพื้นที่'), src: a.src.resist, vs: vsk('resistPct', 1) })
         + (U.isNum(a.flood) ? card({ accent: 'var(--flood)', label: 'พื้นที่ปลูกเสี่ยงน้ำท่วม', value: U.fmt(a.flood), unit: 'ไร่', sub: `${U.pct(a.floodPct)} ของพื้นที่ขึ้นทะเบียน`,
-          info: li('แปลงที่อยู่ในตำบลที่มีประวัติน้ำท่วม (ถ่วงตามสัดส่วนพื้นที่ที่ท่วม)', U.isNum(a.lossValue) && `มูลค่าผลผลิตที่เสี่ยงเสียหาย ≈ ${U.fmtCompact(a.lossValue)} บาท`), src: a.src.flood }) : '');
+          info: li('แปลงที่อยู่ในตำบลที่มีประวัติน้ำท่วม (ถ่วงตามสัดส่วนพื้นที่ที่ท่วม)', U.isNum(a.lossValue) && `มูลค่าผลผลิตที่เสี่ยงเสียหาย ≈ ${U.fmtCompact(a.lossValue)} บาท`), src: a.src.flood, vs: vsk('floodPct', -1) }) : '');
     } else if (state.module === 'prod') {
       h = prodKPIs();
     } else if (state.module === 'cmd') {
@@ -186,9 +199,9 @@ KPP.App = (function () {
         info: li(`ทะเบียนเกษตรกร ${U.fmt(a.planted)} ไร่`, 'พื้นที่ปลูกตามรายงานสำรวจโรค ใช้เป็นฐานคิดร้อยละการระบาด'), src: a.src.disease || a.src.area })
         + cmdCard()
         + card({ accent: '#1a7f37', label: 'ปลูกพันธุ์ต้านทานโรค', value: U.fmt(a.resistant), unit: 'ไร่', sub: 'อิทธิ 1, 2, 3', bar: bar(a.resistantPct / 0.3, '#1a7f37'),
-          info: li(`${U.pct(a.resistantPct, 2)} ของพื้นที่ขึ้นทะเบียน`, given(sp.cls.resistant, 'ต้านทาน'), 'ตัวเลขหลักคือพื้นที่ที่ปลูกอยู่จริงในทะเบียน ไม่ได้บวกยอดแจก'), src: a.src.resist })
+          info: li(`${U.pct(a.resistantPct, 2)} ของพื้นที่ขึ้นทะเบียน`, given(sp.cls.resistant, 'ต้านทาน'), 'ตัวเลขหลักคือพื้นที่ที่ปลูกอยู่จริงในทะเบียน ไม่ได้บวกยอดแจก'), src: a.src.resist, vs: vsk('resistantPct', 1) })
         + card({ accent: '#8fd16a', label: 'ปลูกพันธุ์ทนทานโรค', value: U.fmt(a.tolerant), unit: 'ไร่', sub: 'ห้วยบง 60 · เกษตรศาสตร์ 50 · ระยอง 72', bar: bar(a.tolerantPct / 0.3, '#5aa832'),
-          info: li(`${U.pct(a.tolerantPct)} ของพื้นที่ขึ้นทะเบียน`, given(sp.cls.tolerant, 'ทนทาน'), 'ตัวเลขหลักคือพื้นที่ที่ปลูกอยู่จริงในทะเบียน ไม่ได้บวกยอดแจก'), src: a.src.resist })
+          info: li(`${U.pct(a.tolerantPct)} ของพื้นที่ขึ้นทะเบียน`, given(sp.cls.tolerant, 'ทนทาน'), 'ตัวเลขหลักคือพื้นที่ที่ปลูกอยู่จริงในทะเบียน ไม่ได้บวกยอดแจก'), src: a.src.resist, vs: vsk('tolerantPct', 1) })
         + (rp ? (() => {
           const pg = programYear(state.district).tot, yrs = supportByYear(state.district);
           return card({ accent: '#0f766e', label: 'ส่งเสริมและแจกพันธุ์แล้ว ปี 2569', value: U.fmt(pg.rai), unit: 'ไร่', sub: `${U.fmt(pg.plots)} แปลง`,
@@ -214,9 +227,9 @@ KPP.App = (function () {
       const tricho = window.KPP_NETWORKS.pest.rows.filter(DA.hasTricho);
       const top = a.rrParts ? Object.entries({ น้ำท่วม: a.rrParts.flood, ดิน: a.rrParts.soil, ฤดูฝน: a.rrParts.rain }).sort((x, y) => y[1] - x[1])[0][0] : '–';
       h = card({ accent: '#b2182b', label: 'ความเสี่ยงรากเน่าโคนเน่า', value: a.rrLevel ? a.rrLevel.label : '–', unit: '', sub: U.isNum(a.rrIndex) ? `คะแนน ${a.rrIndex}/100` : '',
-        info: li('คะแนนรวม 0–100 จาก น้ำท่วม 45% · ดิน 35% · ปลูกช่วงฤดูฝน 20%', 'เฉลี่ยถ่วงตามพื้นที่ปลูก · เป็นดัชนีเพื่อจัดลำดับพื้นที่ ไม่ใช่ผลตรวจโรค'), src: 'MODEL' })
+        info: li('คะแนนรวม 0–100 จาก น้ำท่วม 45% · ดิน 35% · ปลูกช่วงฤดูฝน 20%', 'เฉลี่ยถ่วงตามพื้นที่ปลูก · เป็นดัชนีเพื่อจัดลำดับพื้นที่ ไม่ใช่ผลตรวจโรค'), src: 'MODEL', vs: vsk('rrIndex', -1, false) })
         + card({ accent: '#f46d43', label: 'พื้นที่ปลูกเสี่ยงรากเน่าสูง', value: U.fmt(a.rrHigh), unit: 'ไร่', sub: `${U.pct(a.rrHighPct)} ของพื้นที่ขึ้นทะเบียน`,
-          info: li('นับแปลงที่คะแนนความเสี่ยงตั้งแต่ 55 ขึ้นไป'), src: 'MODEL' })
+          info: li('นับแปลงที่คะแนนความเสี่ยงตั้งแต่ 55 ขึ้นไป'), src: 'MODEL', vs: vsk('rrHighPct', -1) })
         + card({ accent: '#f2c12e', label: 'ตำบลที่ต้องเฝ้าระวัง', value: U.fmt(crit.length), unit: `/ ${list.length} ตำบล`, sub: crit.slice(0, 2).map((r) => 'ต.' + U.esc(r.name)).join(', '),
           info: li('ตำบลระดับเสี่ยงสูงถึงวิกฤต', crit.length && crit.slice(0, 10).map((r) => 'ต.' + U.esc(r.name)).join(', ') + (crit.length > 10 ? ` และอีก ${crit.length - 10} ตำบล` : '')), src: 'MODEL' })
         + card({ accent: 'var(--flood)', label: 'สาเหตุหลักของความเสี่ยง', value: top, unit: '', sub: 'ปัจจัยที่มีคะแนนมากที่สุด',
@@ -238,7 +251,7 @@ KPP.App = (function () {
           info: li('พื้นที่ปลูกมันฯ บนดิน S3 + N', 'ควรวิเคราะห์ดิน เพิ่มอินทรียวัตถุ หรือพิจารณาพืชทางเลือก', SN), src: 'LDD' })
         + card({ accent: '#065F46', label: 'ที่ดินเหมาะที่ยังไม่ได้ปลูก', value: U.fmt(rem), unit: 'ไร่', sub: 'ศักยภาพขยายพื้นที่', info: li('ดิน S1 + S2 ที่ยังไม่ได้ปลูกมันสำปะหลัง'), src: 'LDD' })
         + card({ accent: '#d73027', label: 'แปลงขึ้นทะเบียนบนดินไม่เหมาะ', value: U.pct(a.soilPoorPct), unit: '', sub: `${U.fmt((a.soil_S3 || 0) + (a.soil_N || 0))} ไร่ · ปี 2569`,
-          info: li(`S3 ${U.fmt(a.soil_S3)} ไร่ · N ${U.fmt(a.soil_N)} ไร่`, 'ซ้อนตำแหน่งแปลงในทะเบียนกับแผนที่ดิน LDD'), src: 'PARCEL' });
+          info: li(`S3 ${U.fmt(a.soil_S3)} ไร่ · N ${U.fmt(a.soil_N)} ไร่`, 'ซ้อนตำแหน่งแปลงในทะเบียนกับแผนที่ดิน LDD'), src: 'PARCEL', vs: vsk('soilPoorPct', -1) });
     }
     $('kpis').innerHTML = h;
   }
@@ -1319,7 +1332,7 @@ KPP.App = (function () {
     setTimeout(() => { measureHeader(); M.map.invalidateSize(); Object.values(CH.charts).forEach((c) => c.resize()); M.fitScope(); }, 250);
   }
 
-  return { init, state, update, summaryHtml, cmdGoal, doneTotal, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
+  return { init, state, update, summaryHtml, cmdGoal, doneTotal, programYear, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

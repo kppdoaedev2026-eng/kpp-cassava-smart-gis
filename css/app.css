@@ -588,3 +588,72 @@ table.risk tr.warn-row td { background: rgba(250,178,25,.10); }
 .kpi-pop-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 1.2rem; color: var(--text-3); cursor: pointer; }
 body.present .kpi-i { display: none; }
 @media (max-width: 640px) { .kpi-top { flex-direction: row; align-items: flex-start; } }
+
+/* ================= ตัวอย่างหน้าตาใหม่ (?ui=2) — ทุกกฎอยู่ใต้ body.ui2 ไม่กระทบหน้าเว็บปกติ =================
+   สีใช้บอกความหมายเท่านั้น: สีหลักเขียวเดียว · สถานะ แดง/ส้ม/เขียว · น้ำท่วมน้ำเงิน · การ์ดไม่มีแถบสีประจำใบ */
+body.ui2 { --font: 'Noto Sans Thai', 'Prompt', 'Sarabun', 'Leelawadee UI', sans-serif; --bg: #f4f6f8; --radius: 14px; font-family: var(--font); }
+:root[data-theme="dark"] body.ui2 { --bg: #0b1324; }
+body.ui2 .topbar { padding: 6px 16px; }
+body.ui2 .topbar h1 { font-weight: 600; letter-spacing: 0; }
+/* แถบโมดูลแบบ segmented */
+body.ui2 .modbar { padding: 8px 16px; box-shadow: 0 1px 0 var(--border); }
+body.ui2 .modules { background: var(--surface-2); padding: 4px; border-radius: 12px; gap: 2px; border: 1px solid var(--border); }
+body.ui2 .mod { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-weight: 500; color: var(--text-2); }
+body.ui2 .mod:hover { background: var(--surface); color: var(--text); }
+body.ui2 .mod.active { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px rgba(15,23,42,.12); font-weight: 600; }
+body.ui2 .mod span { display: inline-flex; }
+body.ui2 .mod svg, body.ui2 .cmp-open svg { flex: none; }
+body.ui2 .cmp-open { display: inline-flex; align-items: center; gap: 6px; background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+body.ui2 .cmp-open:hover { filter: brightness(1.08); }
+/* การ์ด: ขาวสะอาด สูงเท่ากัน ตัวเลขเด่น */
+body.ui2 .kpis { gap: 14px; align-items: stretch; }
+body.ui2 .kpi { display: flex; flex-direction: column; border-radius: 14px; padding: 14px 16px 12px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+body.ui2 .kpi::before { display: none; }
+body.ui2 .kpi:hover { transform: none; box-shadow: 0 4px 14px rgba(15,23,42,.08); border-color: var(--border-strong); }
+body.ui2 .kpi-label { font-size: .84rem; font-weight: 600; color: var(--text-2); }
+body.ui2 .kpi-value { font-size: 2rem; font-weight: 700; margin-top: 6px; color: var(--text); }
+body.ui2 .kpi-unit { font-size: .85rem; }
+body.ui2 .kpi-sub { margin-top: 2px; color: var(--text-3); }
+body.ui2 .kpi-sub .bar { margin-top: 6px; }
+body.ui2 .kpi-sub .bar i { background: var(--brand) !important; }
+body.ui2 .kpi-vs { margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border); font-size: .76rem; }
+body.ui2 .kpi-sub + .kpi-vs, body.ui2 .kpi-value + .kpi-vs { margin-top: 8px; }
+body.ui2 .kvs { color: var(--text-3); }
+body.ui2 .kvs.good { color: #15803d; } body.ui2 .kvs.bad { color: #b91c1c; }
+:root[data-theme="dark"] body.ui2 .kvs.good { color: #4ade80; } :root[data-theme="dark"] body.ui2 .kvs.bad { color: #f87171; }
+body.ui2 .kpi-i { border-color: transparent; background: var(--surface-2); }
+/* แผงด้านข้างและการ์ดเนื้อหา */
+body.ui2 .card, body.ui2 .side .card { border-radius: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+
+/* ---------- เปรียบเทียบอำเภอ ---------- */
+.cmp-hint { color: var(--text-3); font-size: .8rem; margin: 0 0 10px; }
+.cmp-hint .g { color: #15803d; } .cmp-hint .r { color: #b91c1c; }
+.cmp-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.cmp-pick { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
+.cmp-pick.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .86rem; }
+.cmp-table th, .cmp-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.cmp-table thead th { font-weight: 600; background: var(--surface-2); position: sticky; top: 0; }
+.cmp-table tbody th { font-weight: 500; color: var(--text-2); min-width: 170px; }
+.cmp-table td { min-width: 120px; }
+.cmp-table td.prov, .cmp-table th.prov { background: var(--surface-2); color: var(--text-2); }
+.cmp-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cmp-v small { color: var(--text-3); font-weight: 400; }
+.cmp-bar { height: 5px; background: var(--surface-2); border-radius: 3px; margin-top: 5px; overflow: hidden; }
+.cmp-bar i { display: block; height: 100%; background: #94a3b8; border-radius: 3px; }
+.cmp-table td.best .cmp-v { color: #15803d; } .cmp-table td.best .cmp-bar i { background: #16a34a; }
+.cmp-table td.worst .cmp-v { color: #b91c1c; } .cmp-table td.worst .cmp-bar i { background: #dc2626; }
+.cmp-go { border: 0; background: none; font: inherit; font-weight: 600; color: var(--brand); cursor: pointer; padding: 0; }
+.cmp-h { font-size: 1rem; margin: 18px 0 8px; }
+.cmp-seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.cmp-seg button { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: .78rem; cursor: pointer; }
+.cmp-seg button.on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.cmp-rank { display: grid; gap: 5px; }
+.cmp-r { display: grid; grid-template-columns: 130px 1fr 72px; align-items: center; gap: 10px; font-size: .84rem; color: var(--text-2); }
+.cmp-r b { text-align: right; font-variant-numeric: tabular-nums; }
+.cmp-track { position: relative; height: 14px; background: var(--surface-2); border-radius: 4px; }
+.cmp-track > i:first-child { display: block; height: 100%; background: #cbd5e1; border-radius: 4px; }
+.cmp-r.on { color: var(--text); font-weight: 600; } .cmp-r.on .cmp-track > i:first-child { background: var(--brand); }
+.cmp-avg { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--text-2); }
+.cmp-note { margin-top: 14px; font-size: .76rem; color: var(--text-3); }
+@media (max-width: 640px) { .cmp-r { grid-template-columns: 96px 1fr 60px; } .cmp-table tbody th { min-width: 120px; } }
