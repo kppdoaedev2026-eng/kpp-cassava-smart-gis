@@ -953,7 +953,7 @@ KPP.App = (function () {
     return { year: y, plant, harvest, growth: bins.map((b) => (gt ? 100 * (gb[b] || 0) / gt : 0)), growthLabels: bins.map((b) => b + ' เดือน'),
       median: T.growth.median_months[y], plantPeak: peak(plant), harvPeak: peak(harvest) };
   }
-  const latestPrice = () => (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+  const latestPrice = () => (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0] || null;
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const thDate = (iso) => (iso ? new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 
@@ -970,7 +970,7 @@ KPP.App = (function () {
       + card({ accent: '#1a7f37', label: 'ผลผลิตต่อไร่', value: U.fmt(L.yield), unit: 'กก./ไร่', sub: d(L.yield, Pv.yield),
         info: li(`ค่าเฉลี่ย ${off.length} ปี ${U.fmt(mean)} กก./ไร่`, 'ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว'), src: 'OFFICIAL' })
       + (pr ? card({ accent: '#6250d6', label: 'ราคาหัวมันสด', value: pr.price.toFixed(2), unit: 'บาท/กก.', sub: `ณ ${thDate(pr.date)}`,
-        info: li(`จุดรับซื้อ: ${U.esc(pr.place)}`, `ถ้าขายผลผลิตปี ${L.year} ทั้งหมดที่ราคานี้ ≈ ${U.fmtCompact(L.production * 1000 * pr.price)} บาท`), src: 'PRICE' }) : '')
+        info: li(`พื้นที่: ${U.esc(pr.place)}`, `ถ้าขายผลผลิตปี ${L.year} ทั้งหมดที่ราคานี้ ≈ ${U.fmtCompact(L.production * 1000 * pr.price)} บาท`), src: 'PRICE' }) : '')
       + (e ? card({ accent: '#2a78d6', label: 'ประมาณการผลผลิต 2569', value: tons(e.production), unit: e.production >= 1e6 ? 'ล้านตัน' : 'ตัน', chip: kchip('warn', 'ค่าประมาณ'),
         sub: `ช่วง ${tons(e.prodLo, e.production)}–${tons(e.prodHi, e.production)} ${e.production >= 1e6 ? 'ล้านตัน' : 'ตัน'}`,
         info: li(`พื้นที่คงเหลือที่ขึ้นทะเบียน ${U.fmt(e.harvested)} ไร่ × ผลผลิตเฉลี่ย ${U.fmt(e.refYield)} กก./ไร่ (ปี ${e.refYears.join('–')})`,
@@ -1001,7 +1001,7 @@ KPP.App = (function () {
     }</tbody></table></div><p class="note">อัตราเติบโตเฉลี่ย (CAGR) = (ผลผลิตปี ${L} ÷ ผลผลิตปี ${F})^(1/${n}) − 1 · ที่มา: ${U.esc(C.SOURCES.OFFICIAL.note)}</p>`);
   }
   function prodPriceHtml() {
-    const ps = (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    const ps = (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const all = prodSeries(state.district), ser = all.filter((r) => !r.reg), L = ser[ser.length - 1], e = all.find((r) => r.reg), pr = ps[0];
     return card2('ราคาและมูลค่าผลผลิต', srcBadge('PRICE'), `
       ${pr ? `<div class="goal-grid">

@@ -743,7 +743,7 @@ KPP.Map = (function () {
     if (pest) rows.push(['ศจช. ใกล้สุด', `${U.esc(pest.row.name)} · ${U.fmt(pest.km, 1)} กม.`]);
     // 6) ผลผลิตและมูลค่าคาดการณ์ (ผลผลิตเฉลี่ยของอำเภอจากสถิติทางการล่าสุด)
     if (dcode && rai) {
-      const ys = Object.keys(DA.D.official).map(Number), ly = Math.max(...ys), o = DA.agg(ly, { district: dcode }), pr = (C.PRICES || [])[C.PRICES.length - 1];
+      const ys = Object.keys(DA.D.official).map(Number), ly = Math.max(...ys), o = DA.agg(ly, { district: dcode }), pr = (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
       if (U.isNum(o.yield)) rows.push(['ผลผลิตคาดการณ์', `≈ ${U.fmt(rai * o.yield / 1000, 1)} ตัน (${U.fmt(o.yield)} กก./ไร่ เฉลี่ยอำเภอ ปี ${ly})${pr ? ` · มูลค่า ≈ ${U.fmtCompact(rai * o.yield * pr.price)} บาท` : ''}`]);
     }
     const lvl = score >= 4 ? ['crit', 'ต้องติดตามเร่งด่วน'] : score >= 2 ? ['warn', 'ควรเฝ้าระวัง'] : ['ok', 'สถานะปกติ'];
