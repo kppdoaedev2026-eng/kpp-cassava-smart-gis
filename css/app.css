@@ -680,3 +680,9 @@ table.risk.slim td.pcell { display: flex; align-items: center; gap: 6px; min-wid
 table.risk.slim td.pcell span { min-width: 34px; text-align: right; }
 .more-rows { margin: 6px 0 4px; text-align: center; }
 ul.plain { margin: 4px 0; padding-left: 18px; font-size: .84rem; color: var(--text-2); }
+/* v4.17.1 บรรทัดสรุปและส่วนพับเก็บกินเต็มความกว้าง (side-body เป็น grid หลายคอลัมน์บนจอกว้าง) · การ์ดข้างในจัด 2 คอลัมน์ */
+.side-body > .lede, .side-body > details.more { grid-column: 1 / -1; }
+details.more > .more-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 12px; align-items: start; }
+details.more > .more-b > * { margin: 0; min-width: 0; }
+details.more > .more-b > :not(.card), details.more > .more-b > .card:has(.table-wrap), details.more > .more-b > .card:has(.trend-pair) { grid-column: 1 / -1; }
+.side-body > div.card:only-of-type { grid-column: 1 / -1; }
