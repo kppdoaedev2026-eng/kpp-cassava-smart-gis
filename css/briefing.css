@@ -220,3 +220,8 @@ table.t.sm { font-size: 17px; }
 table.t.sm td, table.t.sm th { padding: 7px 8px; }
 a.golive { align-self: center; display: inline-block; background: var(--brand); color: #fff; text-decoration: none; font-weight: 700; font-size: 22px; padding: 14px 30px; border-radius: 999px; box-shadow: 0 6px 18px rgba(6,95,70,.25); }
 @media print { a.golive::after { content: ' · kppdoaedev2026-eng.github.io/kpp-cassava-smart-gis'; font-weight: 400; font-size: 15px; } }
+table.t tr.dimr td { color: var(--ink3); } table.t.sm { font-size: 16px; } table.t.sm td, table.t.sm th { padding: 5px 7px; }
+.content.split:has(table.t.sm) { grid-template-columns: 420px 1fr; gap: 26px; }
+table.t.sm th, table.t.sm td { white-space: nowrap; }
+table.t.sm tr.dimr td small { white-space: normal; font-size: 13px; }
+table.t.sm td .lv { font-size: 13px; }

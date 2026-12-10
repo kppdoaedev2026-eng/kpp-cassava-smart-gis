@@ -162,21 +162,29 @@
   alloc.slice().sort((a, b) => b.rem - a.rem).forEach((a) => { if (left > 0) { a.base++; left--; } });
   alloc.sort((a, b) => b.base - a.base);
   const allocOn = alloc.filter((a) => a.base > 0);
-  const maxRai = Math.max(...allocOn.map((a) => a.base * 10));
+  // เป้าหมาย SANDBOX ปีแรกตามรายชื่อจริง (v4.18.2): ยอดรวมรายอำเภอจากชีต "เกษตรกร ปี 2570" ในไฟล์ Excel ของผู้ใช้
+  // (รายชื่อเบื้องต้นจากอำเภอ ณ 8 ธ.ค. 2569 · 135 ราย 500 ไร่ · มีพิกัด 119 ราย) — ใช้เฉพาะยอดรวม ห้ามใส่ชื่อ/เบอร์โทรเกษตรกร
+  const SANDBOX_TARGET = { asof: '8 ธ.ค. 2569', d: { 6201: [125, 23], 6204: [100, 13], 6203: [70, 21], 6205: [60, 26], 6206: [50, 10], 6209: [42, 21], 6211: [15, 7], 6208: [14, 4], 6202: [12, 4], 6210: [10, 5], 6207: [2, 1] } };
   const allocBy = {}; allocOn.forEach((a) => { allocBy[a.r.code] = a.base * 10; });
-  slide('split', 'ทางเลือกการวาง SANDBOX ปีแรก (เพื่อพิจารณา)', `${fmt(SANDBOX.rai)} ไร่ ลงอำเภอที่ <i>งานมากและรุนแรง</i> ก่อน`, `
+  const tgt = Object.entries(SANDBOX_TARGET.d).map(([c, [rai, n]]) => ({ r: rowBy[c], rai, n, idxRai: allocBy[c] || 0 })).filter((t) => t.r).sort((a, b) => b.rai - a.rai);
+  const tRai = tgt.reduce((s, t) => s + t.rai, 0), tN = tgt.reduce((s, t) => s + t.n, 0);
+  const tTop = tgt.filter((t) => [...g1, ...g2].includes(t.r)).reduce((s, t) => s + t.rai, 0);
+  const tgtBy = {}; tgt.forEach((t) => { tgtBy[t.r.code] = t.rai; });
+  const maxRai = Math.max(...tgt.map((t) => t.rai));
+  const rad = (v) => 8 + 30 * Math.sqrt(v / maxRai);
+  slide('split', `เป้าหมาย SANDBOX ปีแรก (รายชื่อเบื้องต้นจากอำเภอ)`, `${fmt(tRai)} ไร่ · ${fmt(tN)} ราย — <em>${pct(tTop / tRai, 0)}</em> ลงอำเภอระดับวิกฤต/สูง`, `
     <div class="mapcol">${mapSvg(470, 520, { fill: (c) => { const r = rowBy[c]; return r && !r.small ? `color-mix(in srgb, ${LVC[r.cmdLevel.key]} 30%, white)` : '#eef2f7'; },
-      label: (c, n) => { const v = allocBy[c]; return v ? `<circle r="${(10 + 30 * Math.sqrt(v / maxRai)).toFixed(1)}" class="dot"/><text class="dv" y="7">${v}</text><text class="nm" y="${(-16 - 30 * Math.sqrt(v / maxRai)).toFixed(0)}">${esc(n)}</text>` : `<text class="nm dim" y="4">${esc(n)}</text>`; } })}
-      ${legend([['#059669', 'วงกลม = ไร่ SANDBOX ที่เสนอ'], [`color-mix(in srgb, ${LVC.critical} 30%, white)`, 'พื้นสี = ระดับดัชนี']])}</div>
+      label: (c, n) => { const v = tgtBy[c]; return v ? `<circle r="${rad(v).toFixed(1)}" class="dot"/><text class="dv" y="6">${v}</text><text class="nm" y="${(-6 - rad(v)).toFixed(0)}">${esc(n)}</text>` : `<text class="nm dim" y="4">${esc(n)}</text>`; } })}
+      ${legend([['#059669', 'วงกลม = ไร่ตามรายชื่อ'], [`color-mix(in srgb, ${LVC.critical} 30%, white)`, 'พื้นสี = ระดับดัชนี']])}</div>
     <div class="side">
       <table class="t sm">
-        <thead><tr><th>อำเภอ</th><th>ดัชนี</th><th>ไร่</th><th>เกษตรกร (ราย)</th><th>ท่อนพันธุ์ (ลำ)</th></tr></thead>
-        <tbody>${allocOn.map(({ r, base }) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.cmdIndex} ${lv(r.cmdLevel)}</td><td class="hl">${fmt(base * 10)}</td><td>≥ ${fmt(Math.ceil((base * 10) / SANDBOX.maxRaiPerFarmer))}</td><td>${fmt(base * 10 * SANDBOX.stalksPerRai)}</td></tr>`).join('')}
-          <tr class="tot"><td>รวม</td><td></td><td class="hl">${fmt(SANDBOX.rai)}</td><td>≥ ${fmt(allocOn.reduce((s, a) => s + Math.ceil((a.base * 10) / SANDBOX.maxRaiPerFarmer), 0))}</td><td>${fmt(SANDBOX.rai * SANDBOX.stalksPerRai)}</td></tr></tbody>
+        <thead><tr><th>อำเภอ</th><th>ดัชนี</th><th>ไร่</th><th>ราย</th><th>ท่อนพันธุ์ (ลำ)</th><th>กรอบดัชนี</th></tr></thead>
+        <tbody>${tgt.filter((t) => !t.r.small).map((t) => `<tr><td><b>${esc(t.r.name)}</b></td><td>${t.r.cmdIndex} ${lv(t.r.cmdLevel)}</td><td class="hl">${fmt(t.rai)}</td><td>${fmt(t.n)}</td><td>${fmt(t.rai * SANDBOX.stalksPerRai)}</td><td>${t.idxRai ? fmt(t.idxRai) : '–'}</td></tr>`).join('')}${(() => { const sm = tgt.filter((t) => t.r.small), r = sm.reduce((x, t) => x + t.rai, 0), n = sm.reduce((x, t) => x + t.n, 0); return sm.length ? `<tr class="dimr"><td><b>พื้นที่ปลูกน้อย ${sm.length} อำเภอ</b><br><small>${sm.map((t) => esc(t.r.name)).join(' · ')}</small></td><td></td><td class="hl">${fmt(r)}</td><td>${fmt(n)}</td><td>${fmt(r * SANDBOX.stalksPerRai)}</td><td>–</td></tr>` : ''; })()}
+          <tr class="tot"><td>รวม</td><td></td><td class="hl">${fmt(tRai)}</td><td>${fmt(tN)}</td><td>${fmt(tRai * SANDBOX.stalksPerRai)}</td><td>${fmt(SANDBOX.rai)}</td></tr></tbody>
       </table>
-      <p class="note">เกษตรกรต้องมีระบบน้ำ · รายละไม่เกิน ${SANDBOX.maxRaiPerFarmer} ไร่ · คืนท่อนพันธุ์ 50% เข้าธนาคารท่อนพันธุ์ · ปรับตามรายชื่อเกษตรกรที่พร้อมจริง (วาระ 3.1)</p>
+      <p class="note">ไร่/ราย = ตามรายชื่อเบื้องต้นจากอำเภอ ณ ${SANDBOX_TARGET.asof} · ปรับตามความพร้อมระบบน้ำ · กรอบดัชนี = การแบ่งตามงาน × ความรุนแรง · ปีที่ 2 (${fmt(SANDBOX.years[1][1])} ไร่) ใช้ดัชนีเพิ่มสัดส่วนอำเภอวิกฤต</p>
     </div>`,
-    `${SRC_CMD} · ${SANDBOX.src}`);
+    `รายชื่อเป้าหมาย SANDBOX ปี 2570 จากอำเภอ · ${SRC_CMD}`);
 
   /* 7 ติดตามผลในระบบ */
   const PRES_URL = 'index.html?m=cmd&metric=cmdIndex&present';
@@ -241,5 +249,5 @@
   document.getElementById('print').onclick = () => window.print();
   show(cur); fit();
   if (printAll) { const st = document.getElementById('stage'); st.style.position = 'static'; st.style.display = 'block'; document.body.style.background = '#fff'; }
-  window.KPP_BRIEFING = { N, rows, P, PG, PDONE, alloc: allocOn.map((a) => ({ name: a.r.name, rai: a.base * 10 })), groups: [g1, g2, g3].map((g) => g.map((r) => r.name)), short };
+  window.KPP_BRIEFING = { N, rows, P, PG, PDONE, alloc: allocOn.map((a) => ({ name: a.r.name, rai: a.base * 10 })), target: { rai: tRai, farmers: tN, topShare: tTop / tRai }, groups: [g1, g2, g3].map((g) => g.map((r) => r.name)), short };
 })();
