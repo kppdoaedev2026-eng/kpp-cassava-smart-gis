@@ -1,5 +1,7 @@
 KPP.Map = (function () {
   const U = KPP.U, C = KPP.CONFIG, DA = KPP.Data;
+  // ตัวชี้วัดที่มีเฉพาะรายอำเภอ — ยกเว้นเมื่อมีรายงานใบด่างรายตำบลจริง (cmd.tambons)
+  const distOnly = (m) => !!(m && m.dist) && !DA.hasTambonCmd();
   let map, base, baseKey = 'light', module = 'overview';
   const G = {};
   const L_ = {
@@ -906,7 +908,7 @@ KPP.Map = (function () {
     const h = [];
     if (L_.choro.on && scheme) {
       const m = scheme.m;
-      h.push(`<h4>${m.label}</h4><div class="hint" style="margin:0 0 3px">${(tambonLevel() || S.district) ? 'รายตำบล' : 'รายอำเภอ'} · ปี ${S.year}${m.dist && (tambonLevel() || S.district) ? ' · มีข้อมูลรายอำเภอเท่านั้น' : ''}</div>`);
+      h.push(`<h4>${m.label}</h4><div class="hint" style="margin:0 0 3px">${(tambonLevel() || S.district) ? 'รายตำบล' : 'รายอำเภอ'} · ปี ${S.year}${distOnly(m) && (tambonLevel() || S.district) ? ' · มีข้อมูลรายอำเภอเท่านั้น' : ''}</div>`);
       if (L_.style === 'bivar' && BIVAR[module]) {
         const bv = BIVAR[module];
         h.push(`<div class="biv"><div class="biv-grid">${[2, 1, 0].map((yi) => [0, 1, 2].map((xi) => `<i style="background:${BIV_COLORS[yi][xi]}"></i>`).join('')).join('')}</div>
@@ -1047,7 +1049,7 @@ KPP.Map = (function () {
     let syncing = false;
     data.forEach((a, i) => {
       const cell = document.createElement('div'); cell.className = 'atlas-cell';
-      cell.innerHTML = `<h4><span>${a.title}</span>${METRICS[a.metric].dist ? (st.district ? '<span class="badge src-est">มีข้อมูลรายอำเภอเท่านั้น</span>' : '<span class="badge src-real">รายงานจริง</span>') : ''}</h4><div class="amap" id="amap${i}"></div><div class="legend"><h4>${METRICS[a.metric].label}</h4>${legendClasses(a.sch.classes)}</div>`;
+      cell.innerHTML = `<h4><span>${a.title}</span>${METRICS[a.metric].dist ? (st.district && distOnly(METRICS[a.metric]) ? '<span class="badge src-est">มีข้อมูลรายอำเภอเท่านั้น</span>' : '<span class="badge src-real">รายงานจริง</span>') : ''}</h4><div class="amap" id="amap${i}"></div><div class="legend"><h4>${METRICS[a.metric].label}</h4>${legendClasses(a.sch.classes)}</div>`;
       host.appendChild(cell);
       const m = L.map('amap' + i, { zoomControl: i === 0, attributionControl: false, zoomSnap: 0.25 });
       L.geoJSON({ type: 'FeatureCollection', features: a.feats }, {
@@ -1089,7 +1091,7 @@ KPP.Map = (function () {
       g.strokeStyle = '#cbd5e1'; g.lineWidth = 1; g.strokeRect(x, y, cw, ch);
       g.fillStyle = '#0f172a'; g.font = '600 17px Prompt, Tahoma, sans-serif'; g.fillText(a.title, x + 12, y + 26);
       drawStatic(g, x + 1, y + 36, cw - 2, ch - 37, { state: st, features: a.feats.map((f) => ({ geometry: f.geometry, fill: a.by[f.properties.code] ? a.sch.color(a.by[f.properties.code]) : NA, stroke: '#334155', width: 0.8, alpha: 0.95 })), districtLines: false, labelSize: 11 });
-      drawLegendBox(g, x + 10, y + ch - 10, METRICS[a.metric].label, a.sch.classes, { note: METRICS[a.metric].dist && st.district ? '* ยังไม่มีผลสำรวจรายตำบล' : '' });
+      drawLegendBox(g, x + 10, y + ch - 10, METRICS[a.metric].label, a.sch.classes, { note: distOnly(METRICS[a.metric]) && st.district ? '* ยังไม่มีผลสำรวจรายตำบล' : '' });
     });
     g.fillStyle = '#64748b'; g.font = '400 12px Prompt, Tahoma, sans-serif';
     g.fillText(`แหล่งข้อมูล: ทะเบียนเกษตรกร ทบก. · รายงานระบาดโรคใบด่าง · ผังแปลงดิจิทัล กสก. · ดัชนี = 50% สัดส่วนระบาด (เต็มที่ 30%) + 30% พันธุ์อ่อนแอ + 20% การขาดพันธุ์ต้านทาน/ทนทาน · จัดทำโดย ${C.DEVELOPER} ${C.DEVELOPER_UNIT}`, 20, H - 14);

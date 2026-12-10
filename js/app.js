@@ -520,7 +520,7 @@ KPP.App = (function () {
     }
     return lede(head)
       + card2('พื้นที่ปลูก · พื้นที่ระบาด · พันธุ์ต้านทาน/ทนทาน', `<div class="seg" id="cmdSeg"><button data-mode="rai" class="${state.cmdMode === 'rai' ? 'on' : ''}">ไร่</button><button data-mode="pct" class="${state.cmdMode === 'pct' ? 'on' : ''}">% ของพื้นที่ปลูก</button></div>`,
-        `<div class="chart-legend" id="cmdLegend"></div><div class="chart-box tall"><canvas id="chCmdCompare"></canvas></div><p class="note">${state.district ? 'รายตำบล — พื้นที่ระบาดมีในรายงานระดับอำเภอเท่านั้น (ตำบลแสดงเฉพาะพันธุ์) · ' : 'รายอำเภอ · '}% ระบาดคิดจากพื้นที่ปลูกตามรายงานโรค · % พันธุ์คิดจากผังแปลงดิจิทัล · คลิกแท่งเพื่อเจาะลึก</p>`)
+        `<div class="chart-legend" id="cmdLegend"></div><div class="chart-box tall"><canvas id="chCmdCompare"></canvas></div><p class="note">${state.district ? (DA.hasTambonCmd() ? 'รายตำบล (รายงานรายตำบลจากอำเภอ) · ' : 'รายตำบล — พื้นที่ระบาดมีในรายงานระดับอำเภอเท่านั้น (ตำบลแสดงเฉพาะพันธุ์) · ') : 'รายอำเภอ · '}% ระบาดคิดจากพื้นที่ปลูกตามรายงานโรค · % พันธุ์คิดจากผังแปลงดิจิทัล · คลิกแท่งเพื่อเจาะลึก</p>`)
       + more('cmdTbl', `ตารางการจัดการราย${unitWord()} (ดัชนี · กลุ่มพันธุ์ · มาตรการ)`, cmdTableHtml())
       + more('cmdCharts', 'กราฟเพิ่มเติม: แนวโน้มรอบรายงาน · อายุพืช · กลุ่มพันธุ์',
         card2('แนวโน้มการระบาดตามรอบรายงาน', srcBadge('REPORT'), `<div class="chart-box short"><canvas id="chCmdHist"></canvas></div><p class="note" id="histNote"></p>`)
@@ -896,7 +896,7 @@ KPP.App = (function () {
       <div class="table-wrap"><table class="risk" data-click><thead><tr><th>ตำบล</th><th>อำเภอ</th><th>แปลง</th><th>ไร่</th><th>ท่อนพันธุ์</th><th>พันธุ์</th><th>ระบบน้ำ</th><th>ระบาดในตำบล*</th></tr></thead><tbody>${
       rows.map((r) => `<tr data-code="${r.code}"><td>${U.esc(r.name)}</td><td class="l">${U.esc(r.dn)}</td><td>${r.plots}</td><td>${U.fmt(r.rai, 1)}</td><td>${U.fmt(r.cuttings)}</td>
         <td class="l">${Object.keys(r.varieties).map(U.esc).join(', ')}</td><td class="l">${Object.entries(r.irrigation).map(([k, v]) => U.esc(k.replace(/\s*\(.*\)/, '')) + ' ' + v).join(', ') || '–'}</td><td>${U.pct(cmdT[r.code])}</td></tr>`).join('')}</tbody></table></div>
-      <p class="note">* รายงานระบาดมีเฉพาะระดับอำเภอ ระบบไม่ประมาณค่ารายตำบล (แสดง – จนกว่าจะนำเข้าผลสำรวจรายตำบล) · ไม่แสดงชื่อ/เบอร์โทรเกษตรกร</p>`);
+      <p class="note">* ${DA.hasTambonCmd() ? 'พื้นที่ระบาดรายตำบลจากรายงานของอำเภอ (รอบล่าสุด) ไม่ใช่ค่าประมาณ' : 'รายงานระบาดมีเฉพาะระดับอำเภอ ระบบไม่ประมาณค่ารายตำบล (แสดง – จนกว่าจะนำเข้าผลสำรวจรายตำบล)'} · ไม่แสดงชื่อ/เบอร์โทรเกษตรกร</p>`);
   }
   /* ---------- ผังแปลงหลายปี (data/parcel_trends.js): แนวโน้มพันธุ์ · การเปลี่ยนพันธุ์ในแปลงเดิม · ชุดดิน ---------- */
   const TR = () => window.KPP_TRENDS;
@@ -1256,7 +1256,7 @@ KPP.App = (function () {
       + sec('3. โรคใบด่างมันสำปะหลัง', `<ul>
         <li>สัดส่วนระบาด ${f('% ระบาด = พื้นที่ระบาด ÷ พื้นที่ปลูก (จากรายงานโรครอบเดียวกัน)')} ระดับ: ต่ำ &lt; 5% · ปานกลาง 5–15% · สูง 15–30% · วิกฤต ≥ 30%</li>
         <li>ดัชนีความเร่งด่วนการจัดการ (0–100) ${f('= 50 × min(%ระบาด ÷ 30%, 1) + 30 × (สัดส่วนพันธุ์อ่อนแอ + ½ พันธุ์ทั่วไป) + 20 × (1 − min(%ต้านทาน+ทนทาน ÷ 30%, 1))')} ระดับตัดที่ 20 / 40 / 60</li>
-        <li>ข้อจำกัด: รายงานระบาดมีเฉพาะระดับอำเภอ — ระบบไม่ประมาณค่ารายตำบล</li></ul>`)
+        <li>ข้อจำกัด: ${DA.hasTambonCmd() ? 'รายงานรายตำบลมีเฉพาะรอบล่าสุด (รอบก่อนหน้ามีระดับอำเภอ) — ระบบไม่ประมาณค่ารายตำบล' : 'รายงานระบาดมีเฉพาะระดับอำเภอ — ระบบไม่ประมาณค่ารายตำบล'}</li></ul>`)
       + sec(`4. เป้าหมายลดพื้นที่ระบาด ${U.pct(G.reduce, 0)}`, `<ul>
         <li>${f(`ฐาน = พื้นที่ระบาดรอบรายงานแรก · เป้าหมาย = ฐาน × ${1 - G.reduce} · ต้องปลูกทดแทน = ระบาดล่าสุด − เป้าหมาย`)}</li>
         <li>ต้นพันธุ์ ${f(`= พื้นที่ทดแทน × ${G.stalksPerRai} ลำ/ไร่ (≈ ${U.fmt(G.cuttingsPerRai)} ท่อน/ไร่) · แปลงขยายพันธุ์ = พื้นที่ทดแทน ÷ ${G.multiplyRatio}`)}</li>

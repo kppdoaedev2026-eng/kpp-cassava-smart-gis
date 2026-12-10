@@ -284,13 +284,14 @@ KPP.Data = (function () {
 
     const isReg = year === 2569;   // ข้อมูลรายแปลง (พันธุ์ ดิน น้ำท่วม) มีเฉพาะปีทะเบียน 2569 — ไม่ปรับสัดส่วนไปปีอื่น
 
-    // โรคใบด่าง: รายงานจริงรายอำเภอ (ปี 2569) · รายตำบลเป็นค่าประมาณ · ปีอื่นไม่มีข้อมูล (เว้นแต่นำเข้า)
+    // โรคใบด่าง: รายงานจริงรายอำเภอ (ปี 2569) · รายตำบลใช้เมื่อมีรายงานรายตำบลรอบเดียวกัน (cmd.tambons) ไม่ประมาณค่า · ปีอื่นไม่มีข้อมูล (เว้นแต่นำเข้า)
     const iv = importSum(year, dcode, tcode, 'cmd');
     const cr = D.rep.cmd;
     out.cmd = null; out.standing = null; out.src.disease = null;
     if (iv !== null) { out.cmd = iv; out.src.disease = 'IMPORT'; }
     else if (year === 2569 && cr) {
       if (!tcode) { const dr = cr.districts[dcode]; if (dr) { out.cmd = dr.now.total.rai; out.standing = dr.standing.total.rai; out.cmdFarmers = dr.now.total.farmers; out.standingFarmers = dr.standing.total.farmers; out.src.disease = 'REPORT'; } }
+      else { const tr = (cr.tambons || {})[tcode]; if (tr) { out.cmd = tr.cmd; out.standing = tr.standing; out.cmdFarmers = tr.farmers; out.standingFarmers = tr.standingFarmers; out.src.disease = 'REPORT'; } }   // รายงานรายตำบลจริง (ไม่ประมาณค่า)
     }
     // แปลงส่งเสริมพันธุ์ต้านทาน-ทนทาน (โครงการ)
     const rp = D.rep.resist_plots;
@@ -536,7 +537,9 @@ KPP.Data = (function () {
     rebuild();
   }
 
-  return { D, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
+  // มีรายงานใบด่างรายตำบลจริงในรอบล่าสุดหรือไม่ (ใช้เปิด/ปิดข้อความ "มีเฉพาะรายอำเภอ")
+  const hasTambonCmd = () => !!(D.rep.cmd && D.rep.cmd.tambons && Object.keys(D.rep.cmd.tambons).length);
+  return { D, hasTambonCmd, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
     nearestPest, nearest, hasTricho, resolveDistrict, resolveTambon, addImportRecords, clearImports, setFloodPolygons, saveSettings,
     RRW, RR_BREAKS, CMD_BREAKS, varietyClass, setVarietyClass, addVariety, resetVarieties, allVarieties, canon, ageMonthsAtPeak, DIS, VK, LV4 };
 })();

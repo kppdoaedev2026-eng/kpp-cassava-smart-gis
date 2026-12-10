@@ -170,6 +170,42 @@ def tcode_of(dc, name):
     return T_BY_D.get(dc, {}).get(n) if dc and n else None
 
 
+# ---------- 2b) ใบด่างรายตำบล: ไฟล์รายอำเภอใน รายงานใบด่าง/รายตำบล*/ — ใช้เฉพาะไฟล์ที่ช่วงวันที่ตรงกับรายงานจังหวัดล่าสุด ----------
+def attach_cmd_tambons(cmd):
+    if not cmd:
+        return
+    tam, miss, by_d = {}, [], {}
+    tpaths = []
+    for d in SEARCH:
+        tpaths += glob.glob(os.path.join(d, 'รายงานใบด่าง', 'รายตำบล*', '*.xlsx'))
+    for pth in sorted(set(os.path.normcase(os.path.abspath(x)) for x in tpaths)):
+        rows = list(openpyxl.load_workbook(pth, data_only=True).active.iter_rows(values_only=True))
+        period = next((str(r[0]) for r in rows if r[0] and 'ข้อมูลระหว่าง' in str(r[0])), '')
+        dates = thai_dates(period)
+        if not dates or dates[-1] != cmd['end']:
+            print('   [2b] ข้ามไฟล์รายตำบล (คนละรอบกับรายงานจังหวัด)', os.path.basename(pth)); continue
+        dc = None
+        for r in rows:
+            name = str(r[0] or '').strip()
+            if not name or len(r) < 37 or not isinstance(r[13], (int, float)):
+                continue
+            if name.startswith('อ.'):
+                dc = dcode_of(name); continue
+            if name.startswith('ต.') and dc:
+                tc = tcode_of(dc, name[2:])
+                if not tc:
+                    miss.append(name); continue
+                tam[tc] = {'d': dc, 'standing': round(num(r[13]), 2), 'standingFarmers': int(num(r[14])),
+                           'cmd': round(num(r[33]), 2), 'farmers': int(num(r[34]))}
+                by_d[dc] = by_d.get(dc, 0) + tam[tc]['cmd']
+    for dc, v in by_d.items():   # ยอดรวมตำบลต้องตรงกับยอดอำเภอในรายงานจังหวัด
+        dr = cmd['districts'].get(dc)
+        if dr and abs(dr['now']['total']['rai'] - v) > 0.5:
+            print('   [2b] ยอดตำบลไม่ตรงอำเภอ', dc, round(v, 2), '≠', dr['now']['total']['rai'])
+    cmd['tambons'] = tam
+    print('[2b] ใบด่างรายตำบล: %d ตำบล ใน %d อำเภอ · ระบาดรวม %.0f ไร่ · ไม่พบตำบล %s' % (len(tam), len(by_d), sum(by_d.values()), miss))
+
+
 def dcode_fix(name):
     return dcode_of(str(name or '').replace('พรานดระต่าย', 'พรานกระต่าย'))
 
@@ -274,6 +310,7 @@ if m:
 
 with open(OUT, 'w', encoding='utf-8') as fo:
     fo.write('window.KPP_REPORTS=')
+    attach_cmd_tambons(cmd)
     json.dump({'registry': reg, 'cmd': cmd, 'cmd_history': cmd_history, 'resist_plots': res, 'support': support, 'plot_monitor': plot_monitor}, fo, ensure_ascii=False, separators=(',', ':'))
     fo.write(';\n')
 print('->', OUT, '%.0f KB' % (os.path.getsize(OUT) / 1024))

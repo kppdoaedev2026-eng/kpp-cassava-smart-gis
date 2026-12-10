@@ -54,6 +54,8 @@
   const asOf = hist.length ? hist[hist.length - 1].end : null;
   const regAsOf = (window.KPP_PARCELS || {}).asof || '';
   const SRC_CMD = `รายงานสำรวจโรคใบด่าง ณ ${thDate(asOf, true)}`;
+  // ระบาดลดลงจากรอบฐาน (รายงานฉบับแรก) — แสดงเมื่อมีอย่างน้อย 2 รอบ
+  const DROP = hist.length > 1 && U.isNum(P.cmd) ? Math.round(hist[0].cmd - P.cmd) : 0;
   const SRC_REG = `ทะเบียน/ผังแปลงเกษตรกร ณ ${regAsOf}`;
 
   /* ---------- ส่วนประกอบสไลด์ ---------- */
@@ -105,7 +107,7 @@
     <div class="side">
       <div class="kpis k2">
         <div class="kpi"><span>พื้นที่ปลูก</span><b>${fmt(P.standing)}<small>ไร่</small></b></div>
-        <div class="kpi crit"><span>เป็นโรคใบด่าง</span><b>${pct(P.cmdPct)}</b><i>${fmt(P.cmd)} ไร่</i></div>
+        <div class="kpi crit"><span>เป็นโรคใบด่าง</span><b>${pct(P.cmdPct)}</b><i>${fmt(P.cmd)} ไร่${DROP > 0 ? ` · ▼ ${fmt(DROP)} ไร่จาก ${thDate(hist[0].end)}` : ''}</i></div>
         <div class="kpi warn"><span>พันธุ์ต้านทาน/ทนทาน</span><b>${pct(P.resistPct)}</b><i>ของพื้นที่ในทะเบียน</i></div>
         <div class="kpi crit"><span>ดัชนีความเร่งด่วน จังหวัด</span><b>${P.cmdIndex}<small>/ 100</small></b><i>${lv(P.cmdLevel)}</i></div>
       </div>
