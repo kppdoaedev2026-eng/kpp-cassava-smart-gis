@@ -61,7 +61,7 @@
   const slides = [];
   const logo = '<img src="assets/img/logo-doae.png" alt=""><img src="assets/img/seal-kpp.png" alt="">';
   function slide(cls, kicker, title, body, src) {
-    slides.push({ cls, html: `${kicker ? `<div class="kicker">${kicker}</div>` : ''}${title ? `<h1 class="t">${title}</h1>` : ''}<div class="content">${body}</div>`, src });
+    slides.push({ cls: '', html: `${kicker ? `<div class="kicker">${kicker}</div>` : ''}${title ? `<h1 class="t">${title}</h1>` : ''}<div class="content ${cls}">${body}</div>`, src });
   }
   const seg = (v, color) => (v > 0 ? `<i style="width:${v}%;background:${color}"></i>` : '');
 
@@ -73,76 +73,71 @@
     <h2>เครื่องมือชี้เป้า “ท่อนพันธุ์ต้านทานควรไปที่ไหนก่อน”<br>จังหวัดกำแพงเพชร · พื้นที่นำร่อง SANDBOX ${fmt(SANDBOX.rai)} ไร่</h2>
     <div class="meta">สำนักงานเกษตรจังหวัดกำแพงเพชร · ข้อมูล ${esc(SRC_CMD)} และ${esc(SRC_REG)}</div>`, src: 'ระบบส่งเสริมและจัดการมันสำปะหลังจังหวัดกำแพงเพชร' });
 
-  /* 2 สถานการณ์ */
-  slide('', 'สถานการณ์ปัจจุบัน', `โรคใบด่างระบาด <em>${pct(P.cmdPct)}</em> ของพื้นที่ปลูก แต่มีพันธุ์ทนโรคเพียง <em>${pct(P.resistPct)}</em>`, `
-    <div class="kpis">
-      <div class="kpi"><span>พื้นที่ปลูกมันสำปะหลัง</span><b>${fmt(P.standing)}<small>ไร่</small></b><i>ตามรายงานสำรวจโรค</i></div>
-      <div class="kpi crit"><span>พื้นที่เป็นโรคใบด่าง</span><b>${fmt(P.cmd)}<small>ไร่</small></b><i>${pct(P.cmdPct)} ของพื้นที่ปลูก</i></div>
-      <div class="kpi warn"><span>ปลูกพันธุ์ต้านทาน/ทนทาน</span><b>${pct(P.resistPct)}</b><i>${fmt(P.resist)} ไร่ จากทะเบียน ${fmt(P.regPlanted)} ไร่</i></div>
-      <div class="kpi crit"><span>ดัชนีความเร่งด่วน ทั้งจังหวัด</span><b>${P.cmdIndex}<small>/ 100</small></b><i>ระดับ ${lv(P.cmdLevel)}</i></div>
-    </div>
-    <div class="msg red">ประมาณ 1 ใน ${Math.round(1 / P.cmdPct)} ไร่เป็นโรค · ประมาณ ${Math.round(100 * PP.susOnly)} ใน 100 ไร่ปลูกพันธุ์อ่อนแอ · พันธุ์ทนโรคมีเพียง ${Math.max(1, Math.round(100 * P.resistPct))} ใน 100 ไร่</div>
-    <p class="lead">ท่อนพันธุ์ต้านทานมีจำกัด (SANDBOX ปีแรก ${fmt(SANDBOX.rai)} ไร่) จึงต้องมีเกณฑ์กลางที่โปร่งใสในการตัดสินว่า <b>อำเภอใดควรได้ก่อน</b> → ดัชนีความเร่งด่วน</p>`,
-    `${SRC_CMD} · ${SRC_REG}`);
+  /* ---------- แผนที่ SVG รายอำเภอ (จาก KPP_GEO ชุดเดียวกับระบบ) ---------- */
+  const FEATS = window.KPP_GEO.districts.features;
+  const BB = FEATS.reduce((b, f) => { f.geometry.coordinates[0].forEach(([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }); return b; }, [180, 90, -180, -90]);
+  const KX = Math.cos(((BB[1] + BB[3]) / 2) * Math.PI / 180);
+  function centroid(ring) {
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0, n = ring.length - 1; i < n; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[i + 1], k = x0 * y1 - x1 * y0; a += k; cx += (x0 + x1) * k; cy += (y0 + y1) * k; }
+    return [cx / (3 * a), cy / (3 * a)];
+  }
+  // ตำแหน่งป้ายที่ปรับด้วยมือ (ไร่/องศา) สำหรับอำเภอรูปร่างเว้า — ค่าว่าง = ใช้จุดศูนย์ถ่วง
+  const LABEL_NUDGE = { 6210: [-16, 8], 6208: [-8, -6] };
+  const rowBy = {}; rows.forEach((r) => { rowBy[r.code] = r; });
+  function mapSvg(W, H, o) {
+    const pad = 8, s = Math.min((W - 2 * pad) / ((BB[2] - BB[0]) * KX), (H - 2 * pad) / (BB[3] - BB[1]));
+    const ox = (W - s * (BB[2] - BB[0]) * KX) / 2, oy = (H - s * (BB[3] - BB[1])) / 2;
+    const pj = ([x, y]) => [ox + (x - BB[0]) * KX * s, oy + (BB[3] - y) * s];
+    const paths = FEATS.map((f) => { const c = f.properties.code; return `<path d="M${f.geometry.coordinates[0].map((p) => pj(p).map((v) => v.toFixed(1)).join(',')).join('L')}Z" fill="${o.fill(c)}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`; }).join('');
+    const labels = FEATS.map((f) => { const c = f.properties.code, d = LABEL_NUDGE[c] || [0, 0], [x, y] = pj(centroid(f.geometry.coordinates[0])); return `<g class="ml" transform="translate(${(x + d[0]).toFixed(1)},${(y + d[1]).toFixed(1)})">${o.label(c, f.properties.name)}</g>`; }).join('');
+    return `<svg class="map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">${paths}${o.extra ? o.extra(pj) : ''}${labels}</svg>`;
+  }
+  const LVC = { good: 'var(--lv-good)', warning: 'var(--lv-warn)', serious: 'var(--lv-high)', critical: 'var(--lv-crit)', na: '#cbd5e1' };
+  const nm = (n) => `<text class="nm" y="-4">${esc(n)}</text>`;
+  const legend = (items) => `<div class="mlegend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 
-  /* 3 ดัชนีคืออะไร */
-  slide('', 'ดัชนีความเร่งด่วนคืออะไร', 'คะแนน 0–100 จาก 3 คำถาม · <i>ยิ่งสูง ยิ่งต้องได้พันธุ์ต้านทานก่อน</i>', `
-    <div class="parts">
-      <div class="part a"><div class="q">คำถามที่ 1 · เหมือนดูว่า “ไข้สูงแค่ไหน”</div><h3><span class="sw" style="background:var(--cA)"></span>โรคระบาดแล้วมากแค่ไหน</h3><div class="w">50<small>คะแนน</small></div><p>สัดส่วนพื้นที่เป็นโรคต่อพื้นที่ปลูก · ระบาดถึง 30% ได้เต็ม 50</p></div>
-      <div class="part b"><div class="q">คำถามที่ 2 · “ร่างกายอ่อนแอแค่ไหน”</div><h3><span class="sw" style="background:var(--cB)"></span>ปลูกพันธุ์ที่ไม่ทนโรคมากแค่ไหน</h3><div class="w">30<small>คะแนน</small></div><p>สัดส่วนพันธุ์อ่อนแอ (พันธุ์ทั่วไปนับครึ่ง) · บอกโอกาสระบาดต่อในรอบถัดไป</p></div>
-      <div class="part c"><div class="q">คำถามที่ 3 · “มีภูมิคุ้มกันหรือยัง”</div><h3><span class="sw" style="background:var(--cC)"></span>ยังขาดพันธุ์ต้านทาน/ทนทานเท่าไร</h3><div class="w">20<small>คะแนน</small></div><p>ถ้าพันธุ์ต้านทาน+ทนทานถึง 30% ของพื้นที่ ส่วนนี้เป็น 0</p></div>
-    </div>
-    <div class="scale">${LV_TXT.map(([k, l, r]) => `<div class="lv-${k}" style="flex:${k === 'critical' ? 41 : 20};background:var(--lv-${{ good: 'good', warning: 'warn', serious: 'high', critical: 'crit' }[k]})">${l}<small>${r} คะแนน</small></div>`).join('')}</div>
-    <p class="note">ดัชนีใช้ <b>จัดลำดับพื้นที่</b> เพื่อวางท่อนพันธุ์และกำลังคน ไม่ใช่ผลวินิจฉัยโรค · คำนวณใหม่อัตโนมัติทุกครั้งที่มีรายงานสำรวจรอบใหม่</p>`,
-    'ระบบส่งเสริมและจัดการมันสำปะหลังจังหวัดกำแพงเพชร · สูตรเดียวกันทุกอำเภอ');
+  /* 2 สถานการณ์: แผนที่ % ระบาด */
+  const CMDC = (p) => (!U.isNum(p) ? '#e2e8f0' : p >= 0.3 ? '#7f1d1d' : p >= 0.15 ? '#dc2626' : p >= 0.05 ? '#f87171' : '#fde2e2');
+  slide('split', 'สถานการณ์โรคใบด่าง', `ระบาดแล้ว <em>${fmt(P.cmd)}</em> ไร่ (≈ 1 ใน ${Math.round(1 / P.cmdPct)} ไร่) แต่พันธุ์ทนโรคมีเพียง <em>${pct(P.resistPct)}</em>`, `
+    <div class="mapcol">${mapSvg(470, 520, { fill: (c) => CMDC((rowBy[c] || {}).cmdPct), label: (c, n) => { const r = rowBy[c] || {}; return nm(n) + (U.isNum(r.cmdPct) && r.cmdPct >= 0.01 ? `<text class="vl" y="20">${pct(r.cmdPct, 0)}</text>` : ''); } })}
+      ${legend([['#7f1d1d', '≥ 30%'], ['#dc2626', '15–30%'], ['#f87171', '5–15%'], ['#fde2e2', '< 5%']])}<div class="mcap">% พื้นที่ปลูกที่เป็นโรค รายอำเภอ</div></div>
+    <div class="side">
+      <div class="kpis k2">
+        <div class="kpi"><span>พื้นที่ปลูก</span><b>${fmt(P.standing)}<small>ไร่</small></b></div>
+        <div class="kpi crit"><span>เป็นโรคใบด่าง</span><b>${pct(P.cmdPct)}</b><i>${fmt(P.cmd)} ไร่</i></div>
+        <div class="kpi warn"><span>พันธุ์ต้านทาน/ทนทาน</span><b>${pct(P.resistPct)}</b><i>ของพื้นที่ในทะเบียน</i></div>
+        <div class="kpi crit"><span>ดัชนีความเร่งด่วน จังหวัด</span><b>${P.cmdIndex}<small>/ 100</small></b><i>${lv(P.cmdLevel)}</i></div>
+      </div>
+      <div class="msg red">โรคหนักในแนวตะวันตกถึงตอนใต้ของจังหวัด · ท่อนพันธุ์ปีแรกมีเพียง ${fmt(SANDBOX.rai)} ไร่ จึงต้องเลือกให้ตรงจุด</div>
+    </div>`, `${SRC_CMD} · ${SRC_REG}`);
 
-  /* 4 วิธีคำนวณ + ตัวอย่างจริง */
-  const tp = top.p;
-  slide('', 'วิธีคำนวณ · ตัวอย่างจริง', `อ.${esc(top.name)} ได้ <em>${top.cmdIndex}</em> คะแนน สูงสุดของจังหวัด`, `
-    <div class="formula">
-      <span class="box" style="border-color:var(--cA)">50 × (ระบาด ÷ 30%)</span><span class="op">+</span>
-      <span class="box" style="border-color:var(--cB)">30 × สัดส่วนพันธุ์อ่อนแอ</span><span class="op">+</span>
-      <span class="box" style="border-color:var(--cC)">20 × (1 − ต้านทาน ÷ 30%)</span><span class="op">=</span>
-      <span class="box res">ดัชนี 0–100</span>
-    </div>
-    <table class="t lft">
-      <thead><tr><th>ส่วน</th><th>ข้อมูลของ อ.${esc(top.name)}</th><th>คิดเป็น</th><th>คะแนน</th></tr></thead>
-      <tbody>
-        <tr><td><span class="sw" style="background:var(--cA)"></span>โรคระบาด</td><td>${fmt(top.cmd)} ไร่ = ${pct(top.cmdPct)} ของพื้นที่ปลูก</td><td>${top.cmdPct >= 0.3 ? 'ถึงเพดาน 30% → เต็ม' : pct(top.cmdPct) + ' ÷ 30% × 50'}</td><td class="hl">${tp.a}</td></tr>
-        <tr><td><span class="sw" style="background:var(--cB)"></span>พันธุ์อ่อนแอ</td><td>อ่อนแอ ${pct(tp.susOnly)} + ทั่วไป ${pct(tp.gen)} × ½</td><td>= ${pct(tp.sus)} × 30</td><td class="hl">${tp.b}</td></tr>
-        <tr><td><span class="sw" style="background:var(--cC)"></span>ขาดพันธุ์ต้านทาน</td><td>ต้านทาน+ทนทาน ${pct(top.resistPct)}</td><td>ห่างเป้า 30% อีก ${pct(Math.max(0, 0.3 - top.resistPct))}</td><td class="hl">${tp.c}</td></tr>
-        <tr class="tot"><td>รวม</td><td></td><td>ระดับ ${lv(top.cmdLevel)}</td><td class="hl">${top.cmdIndex}</td></tr>
-      </tbody>
-    </table>
-    <p class="note">ทำไมน้ำหนัก 50 : 30 : 20 — ระบาดปัจจุบันคือความเสียหายที่เกิดแล้วและเป็นตัวชี้วัดเป้าหมายลดระบาด 30% จึงหนักสุด · พันธุ์อ่อนแอคือความเสี่ยงรอบถัดไป · การขาดพันธุ์ต้านทานคือช่องว่างที่ SANDBOX เข้าไปปิด</p>`,
-    `${SRC_CMD} · ${SRC_REG}`);
+  /* 3 แผนที่ดัชนีความเร่งด่วน */
+  slide('split', 'ดัชนีความเร่งด่วน', `<em>${crit.length} อำเภอระดับวิกฤต</em> ต้องได้พันธุ์ต้านทานก่อน`, `
+    <div class="mapcol">${mapSvg(470, 520, { fill: (c) => { const r = rowBy[c]; return r ? (r.small ? '#e2e8f0' : LVC[r.cmdLevel.key]) : '#e2e8f0'; }, label: (c, n) => { const r = rowBy[c] || {}; return nm(n) + (U.isNum(r.cmdIndex) && !r.small ? `<text class="vl big" y="24">${r.cmdIndex}</text>` : ''); } })}
+      ${legend([[LVC.critical, 'วิกฤต 60+'], [LVC.serious, 'สูง 40–59'], [LVC.warning, 'ปานกลาง 20–39'], ['#e2e8f0', 'พื้นที่ปลูกน้อย']])}<div class="mcap">ตัวเลข = คะแนนดัชนี 0–100</div></div>
+    <div class="side">
+      <div class="def"><b>ดัชนีความเร่งด่วน</b> คือคะแนน 0–100 ที่บอกว่า <b>อำเภอใดควรได้ท่อนพันธุ์ต้านทานก่อน</b> พิจารณาร่วมกัน 3 ด้าน
+        <div class="trio"><span style="--c:var(--cA)">🦠 ระบาดแล้วมากแค่ไหน</span><span style="--c:var(--cB)">🌱 ปลูกพันธุ์อ่อนแอมากแค่ไหน</span><span style="--c:var(--cC)">🛡 ยังขาดพันธุ์ต้านทานแค่ไหน</span></div></div>
+      <ol class="rank">${big.slice(0, 6).map((r) => `<li><b>${esc(r.name)}</b><span class="sc" style="background:${LVC[r.cmdLevel.key]}">${r.cmdIndex}</span><small>ระบาด ${fmt(r.cmd)} ไร่ · ${pct(r.cmdPct, 0)}</small></li>`).join('')}</ol>
+    </div>`, `${SRC_CMD} · ${SRC_REG}`);
 
-  /* 5 ผลรายอำเภอ */
-  const tick = (v) => `<span class="tick" style="left:${v}%"></span>`;
-  slide('', 'ผลรายอำเภอ', `${crit.length} อำเภอระดับ<em>วิกฤต</em> รวมพื้นที่ระบาด ${pct(critCmd / P.cmd, 0)} ของทั้งจังหวัด`, `
-    <div class="legend"><span><span class="sw" style="background:var(--cA)"></span>โรคระบาด (เต็ม 50)</span><span><span class="sw" style="background:var(--cB)"></span>พันธุ์อ่อนแอ (เต็ม 30)</span><span><span class="sw" style="background:var(--cC)"></span>ขาดพันธุ์ต้านทาน (เต็ม 20)</span><span style="color:var(--ink3)">เส้นประ = เกณฑ์ระดับ 20 / 40 / 60</span></div>
-    <div class="bar-head"><span></span><div class="axis">${[0, 20, 40, 60, 80, 100].map((v) => `<span style="left:${v}%">${v}</span>`).join('')}</div><span>ดัชนี</span><span style="text-align:right">พื้นที่ระบาด (ไร่)</span></div>
-    <div class="bars">${rows.map((r) => `<div class="bar-row${r.small ? ' small' : ''}"><span class="nm">${esc(r.name)}</span>
-      <div class="track">${seg(r.p.a, 'var(--cA)')}${seg(r.p.b, 'var(--cB)')}${seg(r.p.c, 'var(--cC)')}${tick(20)}${tick(40)}${tick(60)}</div>
-      <span class="val"><b>${r.cmdIndex ?? '–'}</b>${lv(r.cmdLevel)}</span><span class="area">${fmt(r.cmd)}</span></div>`).join('')}</div>
-    <p class="note">ตัวอักษรสีจาง = อำเภอที่มีพื้นที่ปลูกในทะเบียนไม่ถึง ${fmt(SMALL_RAI)} ไร่ ดัชนีขึ้นลงง่ายเมื่อข้อมูลเปลี่ยนเล็กน้อย จึงไม่ใช้จัดลำดับหลัก</p>`,
-    `${SRC_CMD} · ${SRC_REG}`);
-
-  /* 6 จัดกลุ่มลำดับความสำคัญ: ดัชนี (ความรุนแรง) + พื้นที่ระบาด (ปริมาณงาน) */
+  /* 4 จัดลำดับความสำคัญ: ดัชนี (ความรุนแรง) + พื้นที่ระบาด (ปริมาณงาน) */
   const g1 = big.filter((r) => r.cmdLevel.key === 'critical' && (r.cmd || 0) >= BIG_CMD);
   const g2 = big.filter((r) => !g1.includes(r) && (r.cmdLevel.key === 'critical' || (r.cmd || 0) >= BIG_CMD));
   const g3 = rows.filter((r) => !g1.includes(r) && !g2.includes(r));
   const sumCmd = (a) => a.reduce((s, r) => s + (r.cmd || 0), 0);
-  const li = (r, extra) => `<li><b>${esc(r.name)}</b><span>ดัชนี ${r.cmdIndex ?? '–'} · ระบาด ${fmt(r.cmd)} ไร่${extra ? '<br>' + extra : ''}</span></li>`;
-  const g3note = (r) => (r.p.susOnly >= 0.3 ? `พันธุ์อ่อนแอ ${pct(r.p.susOnly, 0)} → ป้องกันก่อนระบาด` : '');
-  const g3s = g3.filter((r) => r.small), g3b = g3.filter((r) => !r.small);
-  slide('', 'จัดลำดับความสำคัญ', 'ดัชนีบอก “รุนแรงแค่ไหน” พื้นที่ระบาดบอก “งานมากแค่ไหน” — <i>ใช้คู่กัน</i>', `
-    <div class="groups">
-      <div class="grp g1"><h3><span class="n">1</span>เร่งด่วนสูงสุด</h3><p class="why">ระดับวิกฤต และระบาดตั้งแต่ ${fmt(BIG_CMD)} ไร่</p><ul>${g1.map((r) => li(r)).join('')}</ul><div class="sum">รวมระบาด ${fmt(sumCmd(g1))} ไร่ (${pct(sumCmd(g1) / P.cmd, 0)})</div></div>
-      <div class="grp g2"><h3><span class="n">2</span>เร่งด่วน</h3><p class="why">วิกฤตแต่พื้นที่เล็ก หรือ ระบาดมากแต่ดัชนียังไม่ถึงวิกฤต</p><ul>${g2.map((r) => li(r)).join('')}</ul><div class="sum">รวมระบาด ${fmt(sumCmd(g2))} ไร่ (${pct(sumCmd(g2) / P.cmd, 0)})</div></div>
-      <div class="grp g3"><h3><span class="n">3</span>ป้องกัน / เฝ้าระวัง</h3><p class="why">ระบาดน้อย ใช้มาตรการกันโรคเข้า</p><ul>${g3b.map((r) => li(r, g3note(r))).join('')}${g3s.length ? `<li><b style="font-weight:600">พื้นที่ปลูกน้อย</b><span>${g3s.map((r) => esc(r.name)).join(' · ')}<br>ระบาดรวม ${fmt(sumCmd(g3s))} ไร่</span></li>` : ''}</ul><div class="sum">รวมระบาด ${fmt(sumCmd(g3))} ไร่ (${pct(sumCmd(g3) / P.cmd, 0)})</div></div>
-    </div>`,
-    `${SRC_CMD} · ${SRC_REG}`);
+  const GC = ['#991b1b', '#f97316', '#d1d5db'];
+  const grpOf = (c) => { const r = rowBy[c]; return !r ? 2 : g1.includes(r) ? 0 : g2.includes(r) ? 1 : 2; };
+  const top5 = g1.length + g2.length;
+  slide('split', 'จัดลำดับความสำคัญ', `${top5} อำเภอ ครอบคลุม <em>${pct(sumCmd([...g1, ...g2]) / P.cmd, 0)}</em> ของพื้นที่ระบาดทั้งจังหวัด`, `
+    <div class="mapcol">${mapSvg(470, 520, { fill: (c) => GC[grpOf(c)], label: (c, n) => { const r = rowBy[c] || {}, g = grpOf(c); return nm(n) + (g < 2 ? `<text class="vl" y="20">${fmt(r.cmd)} ไร่</text>` : ''); } })}
+      ${legend([[GC[0], 'กลุ่ม 1'], [GC[1], 'กลุ่ม 2'], [GC[2], 'กลุ่ม 3 ป้องกัน']])}<div class="mcap">ตัวเลข = พื้นที่ระบาด (ไร่)</div></div>
+    <div class="side gl">
+      <div class="g" style="--c:${GC[0]}"><h3>1 · เร่งด่วนสูงสุด</h3><p>${g1.map((r) => esc(r.name)).join(' · ')}</p><small>ระดับวิกฤต และระบาดเกิน ${fmt(BIG_CMD)} ไร่ · รวม ${fmt(sumCmd(g1))} ไร่ (${pct(sumCmd(g1) / P.cmd, 0)})</small></div>
+      <div class="g" style="--c:${GC[1]}"><h3>2 · เร่งด่วน</h3><p>${g2.map((r) => esc(r.name)).join(' · ')}</p><small>${g2.map((r) => r.cmdLevel.key === 'critical' ? `${esc(r.name)} รุนแรงสุดแต่พื้นที่เล็ก` : `${esc(r.name)} ระบาดมาก ดัชนีใกล้วิกฤต`).join(' · ')} · รวม ${fmt(sumCmd(g2))} ไร่ (${pct(sumCmd(g2) / P.cmd, 0)})</small></div>
+      <div class="g" style="--c:#94a3b8"><h3>3 · ป้องกัน / เฝ้าระวัง</h3><p>อำเภออื่น ${g3.length} อำเภอ</p><small>ระบาดรวม ${fmt(sumCmd(g3))} ไร่ (${pct(sumCmd(g3) / P.cmd, 0)}) · กันโรคเข้า งดนำท่อนพันธุ์จากพื้นที่ระบาด${g3.filter((r) => !r.small && r.p.susOnly >= 0.3).map((r) => ` · ${esc(r.name)} ปลูกพันธุ์อ่อนแอ ${pct(r.p.susOnly, 0)}`).join('')}</small></div>
+    </div>`, `${SRC_CMD} · ${SRC_REG}`);
 
   /* 7 ช่องว่างเป้าหมาย 30% กับกำลังของ SANDBOX */
   const sbCum = SANDBOX.years.reduce((s, [, r]) => s + r, 0);
@@ -167,37 +162,32 @@
   alloc.slice().sort((a, b) => b.rem - a.rem).forEach((a) => { if (left > 0) { a.base++; left--; } });
   alloc.sort((a, b) => b.base - a.base);
   const allocOn = alloc.filter((a) => a.base > 0);
-  slide('', 'ทางเลือกการวาง SANDBOX ปีแรก (เพื่อพิจารณา)', `กระจาย ${fmt(SANDBOX.rai)} ไร่ ตาม <i>ขนาดงาน × ความรุนแรง</i> ของอำเภอระดับวิกฤต/สูง`, `
-    <table class="t">
-      <thead><tr><th>อำเภอ</th><th>ดัชนี</th><th>ต้องเปลี่ยนพันธุ์ (ไร่)</th><th>น้ำหนัก (ไร่ × ดัชนี)</th><th>SANDBOX (ไร่)</th><th>เกษตรกร อย่างน้อย (ราย)</th><th>ท่อนพันธุ์ (ลำ)</th></tr></thead>
-      <tbody>${allocOn.map(({ r, base }) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.cmdIndex} ${lv(r.cmdLevel)}</td><td>${fmt(r.g.replant)}</td><td>${pct(wt(r) / wsum, 0)}</td><td class="hl">${fmt(base * 10)}</td><td>${fmt(Math.ceil((base * 10) / SANDBOX.maxRaiPerFarmer))}</td><td>${fmt(base * 10 * SANDBOX.stalksPerRai)}</td></tr>`).join('')}
-        <tr class="tot"><td>รวม</td><td></td><td>${fmt(allocOn.reduce((s, a) => s + a.r.g.replant, 0))}</td><td>100%</td><td class="hl">${fmt(SANDBOX.rai)}</td><td>${fmt(allocOn.reduce((s, a) => s + Math.ceil((a.base * 10) / SANDBOX.maxRaiPerFarmer), 0))}</td><td>${fmt(SANDBOX.rai * SANDBOX.stalksPerRai)}</td></tr></tbody>
-    </table>
-    <p class="note">น้ำหนัก = พื้นที่ที่ต้องเปลี่ยนพันธุ์ × ดัชนี (อำเภอใหญ่และรุนแรงได้มาก) · เงื่อนไขตามมติครั้งที่ 2/2569: เกษตรกรมีระบบน้ำ รายละไม่เกิน ${SANDBOX.maxRaiPerFarmer} ไร่ ไร่ละ ${fmt(SANDBOX.stalksPerRai)} ลำ ห้ามเก็บเกี่ยวก่อน 8 เดือน คืนท่อนพันธุ์ 50% เข้าธนาคารท่อนพันธุ์ · ตัวเลขนี้เป็นกรอบตั้งต้น ปรับได้ตามรายชื่อเกษตรกรที่พร้อมจริง (วาระ 3.1) · ปัดเป็นหลักสิบไร่</p>`,
+  const maxRai = Math.max(...allocOn.map((a) => a.base * 10));
+  const allocBy = {}; allocOn.forEach((a) => { allocBy[a.r.code] = a.base * 10; });
+  slide('split', 'ทางเลือกการวาง SANDBOX ปีแรก (เพื่อพิจารณา)', `${fmt(SANDBOX.rai)} ไร่ ลงอำเภอที่ <i>งานมากและรุนแรง</i> ก่อน`, `
+    <div class="mapcol">${mapSvg(470, 520, { fill: (c) => { const r = rowBy[c]; return r && !r.small ? `color-mix(in srgb, ${LVC[r.cmdLevel.key]} 30%, white)` : '#eef2f7'; },
+      label: (c, n) => { const v = allocBy[c]; return v ? `<circle r="${(10 + 30 * Math.sqrt(v / maxRai)).toFixed(1)}" class="dot"/><text class="dv" y="7">${v}</text><text class="nm" y="${(-16 - 30 * Math.sqrt(v / maxRai)).toFixed(0)}">${esc(n)}</text>` : `<text class="nm dim" y="4">${esc(n)}</text>`; } })}
+      ${legend([['#059669', 'วงกลม = ไร่ SANDBOX ที่เสนอ'], [`color-mix(in srgb, ${LVC.critical} 30%, white)`, 'พื้นสี = ระดับดัชนี']])}</div>
+    <div class="side">
+      <table class="t sm">
+        <thead><tr><th>อำเภอ</th><th>ดัชนี</th><th>ไร่</th><th>เกษตรกร (ราย)</th><th>ท่อนพันธุ์ (ลำ)</th></tr></thead>
+        <tbody>${allocOn.map(({ r, base }) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.cmdIndex} ${lv(r.cmdLevel)}</td><td class="hl">${fmt(base * 10)}</td><td>≥ ${fmt(Math.ceil((base * 10) / SANDBOX.maxRaiPerFarmer))}</td><td>${fmt(base * 10 * SANDBOX.stalksPerRai)}</td></tr>`).join('')}
+          <tr class="tot"><td>รวม</td><td></td><td class="hl">${fmt(SANDBOX.rai)}</td><td>≥ ${fmt(allocOn.reduce((s, a) => s + Math.ceil((a.base * 10) / SANDBOX.maxRaiPerFarmer), 0))}</td><td>${fmt(SANDBOX.rai * SANDBOX.stalksPerRai)}</td></tr></tbody>
+      </table>
+      <p class="note">เกษตรกรต้องมีระบบน้ำ · รายละไม่เกิน ${SANDBOX.maxRaiPerFarmer} ไร่ · คืนท่อนพันธุ์ 50% เข้าธนาคารท่อนพันธุ์ · ปรับตามรายชื่อเกษตรกรที่พร้อมจริง (วาระ 3.1)</p>
+    </div>`,
     `${SRC_CMD} · ${SANDBOX.src}`);
 
-  /* 9 ดัชนีลดลงได้อย่างไร / ใช้ติดตามผล */
-  slide('', 'ใช้ติดตามผล', `ดัชนีลดลงได้ 3 ทาง — <i>ทุกทางวัดผลได้ในระบบทุกรอบรายงาน</i>`, `
+  /* 7 ติดตามผลในระบบ */
+  const PRES_URL = 'index.html?m=cmd&metric=cmdIndex&present';
+  slide('', 'ติดตามผล', 'ทุกรอบรายงาน ดูความคืบหน้าได้ทันทีใน<i>ระบบของจังหวัด</i>', `
     <div class="steps">
-      <div class="step" style="border-top:6px solid var(--cA)"><b>ลดการระบาด (ส่วน 50 คะแนน)</b><p>ถอน/ทำลายต้นเป็นโรค ควบคุมแมลงหวี่ขาว งดเคลื่อนย้ายท่อนพันธุ์จากแปลงเป็นโรค · ระบาดลดลงทุก 6 จุดเปอร์เซ็นต์ = ดัชนีลด 10 คะแนน</p></div>
-      <div class="step" style="border-top:6px solid var(--cB)"><b>เลิกพันธุ์อ่อนแอ (ส่วน 30 คะแนน)</b><p>รอบปลูกใหม่เปลี่ยนจากพันธุ์อ่อนแอเป็นพันธุ์ต้านทาน/ทนทาน · เปลี่ยนได้ทุก 10% ของพื้นที่ = ลด 3 คะแนน</p></div>
-      <div class="step" style="border-top:6px solid var(--cC)"><b>เพิ่มพันธุ์ต้านทานให้ถึง 30% (ส่วน 20 คะแนน)</b><p>ส่วนนี้ลดเป็น 0 เมื่อพันธุ์ต้านทาน+ทนทานถึง 30% · เพิ่มทุก 3 จุดเปอร์เซ็นต์ = ลด 2 คะแนน</p></div>
+      <div class="step" style="border-top:6px solid var(--cA)"><b>พื้นที่ระบาดลดลง</b><p>เป้าหมาย: ลด 30% จาก ${fmt(PG.base)} ไร่ เหลือไม่เกิน ${fmt(PG.target)} ไร่</p></div>
+      <div class="step" style="border-top:6px solid #10b981"><b>พันธุ์ต้านทานเพิ่มขึ้น</b><p>เป้าหมาย: ถึง 30% ของพื้นที่ปลูกในอำเภอวิกฤต (ปัจจุบันทั้งจังหวัด ${pct(P.resistPct)})</p></div>
+      <div class="step" style="border-top:6px solid var(--lv-crit)"><b>ดัชนีลดระดับ</b><p>เป้าหมาย: อำเภอวิกฤตลดเป็นระดับสูงภายในรอบการปลูกถัดไป</p></div>
     </div>
-    <div class="msg">ตัวอย่าง อ.${esc(top.name)} (${top.cmdIndex} คะแนน): ถ้าพันธุ์ต้านทาน/ทนทานเพิ่มจาก ${pct(top.resistPct)} เป็น 30% ดัชนีลดทันทีอย่างน้อย <b>${tp.c} คะแนน</b> และลดเพิ่มอีกเมื่อพันธุ์อ่อนแอลดลงและการระบาดลดตาม</div>
-    <p class="note">เป้าหมายติดตาม: อำเภอระดับวิกฤตลดลงเป็นระดับสูงภายในรอบการปลูกถัดไป · ระบบแสดงดัชนีล่าสุดในแท็บ “การจัดการโรคใบด่าง” และแผนที่</p>`,
+    <a class="golive" href="${PRES_URL}" target="_blank" rel="noopener">▶ เปิดระบบโหมดนำเสนอ · แผนที่ดัชนีล่าสุด</a>`,
     'ระบบส่งเสริมและจัดการมันสำปะหลังจังหวัดกำแพงเพชร');
-
-  /* 10 ความน่าเชื่อถือและข้อจำกัดของข้อมูล */
-  const cov = P.regPlanted && P.standing ? P.regPlanted / P.standing : null;
-  slide('', 'ความน่าเชื่อถือของข้อมูล', 'รู้ข้อจำกัด และมีวิธีจัดการทุกข้อ', `
-    <ul class="limits">
-      <li><b>รายงานระบาดมีระดับอำเภอ ${hist.length} รอบ</b>รอบล่าสุด ${thDate(asOf, true)} · ยังไม่มีรายตำบล → เสนอให้อำเภอรายงานรายตำบลทุกเดือน เพื่อชี้เป้าละเอียดถึงตำบล</li>
-      <li><b>ข้อมูลพันธุ์จากทะเบียนเกษตรกร ${cov ? pct(cov, 0) : '–'} ของพื้นที่ปลูก</b>ใช้เป็น “สัดส่วน” ไม่ใช่ยอดรวม จึงเทียบระหว่างอำเภอได้ · สัดส่วนจะแม่นขึ้นเมื่อขึ้นทะเบียนครบ</li>
-      <li><b>อำเภอพื้นที่ปลูกน้อย</b>${rows.filter((r) => r.small).map((r) => esc(r.name)).join(' ')} ปลูกในทะเบียนไม่ถึง ${fmt(SMALL_RAI)} ไร่ ดัชนีแกว่งง่าย → แสดงแต่ไม่ใช้จัดลำดับหลัก</li>
-      <li><b>ดัชนีเป็นเครื่องมือจัดลำดับ ไม่ใช่ผลตรวจโรค</b>การยืนยันโรครายแปลงยังใช้การตรวจแปลง/ชุดตรวจ Strip Test ตามแผนงานปี 2571 และเชื่อมพิกัดแปลงกับ Agri-Map</li>
-    </ul>
-    <p class="note">สูตร น้ำหนัก และเกณฑ์เปิดเผยในระบบ (ปุ่ม ⓘ ข้างตัวเลข) ทุกอำเภอใช้สูตรเดียวกัน คำนวณซ้ำได้จากข้อมูลต้นทาง</p>`,
-    `${SRC_CMD} · ${SRC_REG}`);
 
   /* 11 ข้อเสนอต่อที่ประชุม */
   slide('', 'ข้อเสนอต่อที่ประชุม', 'ขอความเห็นชอบ 4 เรื่อง', `
@@ -213,7 +203,7 @@
   slides.push({ cls: 'cover', html: `
     <div class="logos">${logo}</div>
     <h1>ขอบคุณครับ/ค่ะ</h1>
-    <h2>ดูดัชนีล่าสุดรายอำเภอได้ตลอดเวลา<br><b>kppdoaedev2026-eng.github.io/kpp-cassava-smart-gis</b> → แท็บ “การจัดการโรคใบด่าง”</h2>
+    <h2>ดูดัชนีล่าสุดรายอำเภอได้ตลอดเวลา<br><b>kppdoaedev2026-eng.github.io/kpp-cassava-smart-gis</b> → ปุ่ม “โหมดนำเสนอ”</h2>
     <div class="meta">สำนักงานเกษตรจังหวัดกำแพงเพชร · กรมส่งเสริมการเกษตร</div>`, src: 'ระบบส่งเสริมและจัดการมันสำปะหลังจังหวัดกำแพงเพชร' });
 
   /* ---------- แสดงผล ---------- */

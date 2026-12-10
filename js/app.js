@@ -19,7 +19,9 @@ KPP.App = (function () {
     bindUI();
     bindKInfo();
     if (KPP.Compare) KPP.Compare.init();
-    const saved = U.store('kpp.module');
+    // ลิงก์ตรง (v4.18.1): ?m=cmd&metric=cmdIndex&present&atlas — ใช้จากสไลด์ briefing.html เพื่อเปิดระบบในโหมดนำเสนอ
+    const QS = new URLSearchParams(location.search);
+    const saved = MODULES[QS.get('m')] ? QS.get('m') : U.store('kpp.module');
     setModule(MODULES[saved] ? saved : 'overview', true);
     const P = DA.D.P;
     $('asof').textContent = `ทะเบียนแปลง ณ ${P.asof || ''} · ${U.fmt(P.parcels)} แปลง${P.aggregated ? ' (แสดงแบบรวมกริด 1 กม.)' : ''}`;
@@ -27,6 +29,9 @@ KPP.App = (function () {
     $('devName').textContent = C.DEVELOPER; $('devUnit').textContent = C.DEVELOPER_TITLE + ' · ' + C.DEVELOPER_UNIT; $('appVer').textContent = C.VERSION;
     $('layerPanel').classList.add('collapsed');
     update(true);
+    if (QS.get('metric') && M.layers.choro) { M.layers.choro.metric = QS.get('metric'); M.layers.choro.on = true; M.refresh(); }
+    if (QS.has('present')) setTimeout(togglePresent, 300);
+    if (QS.has('atlas')) setTimeout(openAtlas, 900);
     loadPlotMonitor();
     if (KPP.Admin) KPP.Admin.init();
     // แผนที่เต็มจอ: ถ้ากรอบแผนที่ยังไม่มีขนาดตอนเริ่ม (เช่น หน้าต่างอยู่เบื้องหลัง) ให้ปรับขนาดและจัดมุมมองใหม่เมื่อได้ขนาดจริง
