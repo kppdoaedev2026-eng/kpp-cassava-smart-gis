@@ -537,9 +537,31 @@ KPP.Data = (function () {
     rebuild();
   }
 
+  /**
+   * เส้นคาดการณ์รายปี: พื้นที่พันธุ์ต้านทาน/ทนทานสะสม กับพื้นที่ระบาดที่คาดว่าลดลง จนถึงปีที่ถึงเป้าลด 30%
+   * สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่ (ประมาณขนาดงาน ไม่ใช่แบบจำลองการระบาด)
+   * ปีฐาน = ปัจจุบัน (ทำแล้ว done) · ปีแผน = SANDBOX (C.CMD_PLAN.sandbox) · หลังแผน ขยาย 1 : multiply ต่อปี เท่าที่ยังขาด
+   */
+  function cmdPath({ now, target, done = 0, resistNow = null }) {
+    const PL = C.CMD_PLAN;
+    if (!U.isNum(now) || !U.isNum(target)) return null;
+    const pt = (y, plant, cum, plan) => ({ year: y, plant, cum, plan, cmd: Math.max(0, now - cum), resist: U.isNum(resistNow) ? resistNow + cum - done : null });
+    const pts = [Object.assign(pt(PL.startYear, done, done, true), { cmd: now })];
+    let cum = done, prev = 0;
+    PL.sandbox.forEach(([y, r]) => { cum += r; prev = r; pts.push(pt(y, r, cum, true)); });
+    let y = PL.sandbox[PL.sandbox.length - 1][0];
+    while (now - cum > target + 0.5 && y < PL.horizon) {
+      y++; const r = Math.min(prev * PL.multiply, now - cum - target); cum += r; prev = r; pts.push(pt(y, r, cum, false));
+    }
+    const hit = pts.find((p) => p.year > PL.startYear && p.cmd <= target + 0.5);
+    const planEnd = PL.sandbox[PL.sandbox.length - 1][0];
+    return { pts, target, now, need: Math.max(0, now - target), reachYear: hit ? hit.year : null, planEnd,
+      planShort: Math.max(0, (pts.find((p) => p.year === planEnd) || {}).cmd - target) };
+  }
+
   // มีรายงานใบด่างรายตำบลจริงในรอบล่าสุดหรือไม่ (ใช้เปิด/ปิดข้อความ "มีเฉพาะรายอำเภอ")
   const hasTambonCmd = () => !!(D.rep.cmd && D.rep.cmd.tambons && Object.keys(D.rep.cmd.tambons).length);
-  return { D, hasTambonCmd, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
+  return { D, hasTambonCmd, cmdPath, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
     nearestPest, nearest, hasTricho, resolveDistrict, resolveTambon, addImportRecords, clearImports, setFloodPolygons, saveSettings,
     RRW, RR_BREAKS, CMD_BREAKS, varietyClass, setVarietyClass, addVariety, resetVarieties, allVarieties, canon, ageMonthsAtPeak, DIS, VK, LV4 };
 })();

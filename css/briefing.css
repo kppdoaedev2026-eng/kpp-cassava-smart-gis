@@ -225,3 +225,20 @@ table.t tr.dimr td { color: var(--ink3); } table.t.sm { font-size: 16px; } table
 table.t.sm th, table.t.sm td { white-space: nowrap; }
 table.t.sm tr.dimr td small { white-space: normal; font-size: 13px; }
 table.t.sm td .lv { font-size: 13px; }
+
+/* v4.18.5 สไลด์เส้นทางสู่เป้า 30% (กราฟเส้นคาดการณ์) */
+.content.split.path { grid-template-columns: 1fr 340px; gap: 28px; }
+svg.pathc { width: 100%; height: auto; max-height: 450px; display: block; }
+svg.pathc .ax { font-size: 14px; fill: var(--ink3); }
+svg.pathc .yr { font-size: 16px; font-weight: 700; fill: var(--ink); }
+svg.pathc .pv { font-size: 15px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+svg.pathc .pv.red { fill: #b91c1c; }
+svg.pathc .pv.grn { fill: #047857; }
+svg.pathc .tg { font-size: 14px; font-weight: 600; fill: #475569; }
+.side.steps { display: flex; flex-direction: column; gap: 10px; }
+.side.steps .st { display: grid; grid-template-columns: 1fr; padding: 10px 14px; border-radius: 12px; background: var(--soft); border-left: 6px solid #94a3b8; }
+.side.steps .st b { font-size: 24px; line-height: 1.2; }
+.side.steps .st span { font-size: 15px; font-weight: 600; color: var(--ink2); }
+.side.steps .st small { display: block; font-size: 13px; font-weight: 500; color: var(--ink3); }
+.side.steps .st.grn { border-left-color: #10b981; background: #ecfdf5; }
+.side.steps .st.red { border-left-color: var(--lv-crit); background: #fef2f2; }

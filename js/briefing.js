@@ -146,14 +146,46 @@
   const need = PG ? PG.replant : 0;
   const w = (v) => Math.max(0, Math.min(100, (100 * v) / need)).toFixed(2);
   const short = Math.max(0, need - PDONE - sbCum);
-  slide('', 'เป้าหมายลดพื้นที่ระบาด 30%', `ต้องเปลี่ยนพันธุ์ <em>${fmt(need)}</em> ไร่ · SANDBOX ถึงปี ${SANDBOX.years[SANDBOX.years.length - 1][0]} ปิดได้ราว <i>${pct((PDONE + sbCum) / need, 0)}</i>`, `
-    <div class="gap-wrap">
-      <div class="gap-row"><span class="lb">ต้องเปลี่ยนพันธุ์ทั้งหมด<small>ระบาด ${fmt(PG.now)} → เป้า ≤ ${fmt(PG.target)} ไร่</small></span><div class="tr"><i style="width:100%;background:#fecaca"></i></div><span class="v">${fmt(need)} ไร่<small>100%</small></span></div>
-      <div class="gap-row"><span class="lb">ส่งเสริมแล้ว<small>แจกพันธุ์ + แปลงส่งเสริม (ตัดซ้ำ)</small></span><div class="tr"><i style="width:${w(PDONE)}%;background:var(--brand)"></i></div><span class="v">${fmt(PDONE)} ไร่<small>${pct(PDONE / need)}</small></span></div>
-      ${SANDBOX.years.map(([y, r], i) => { const cum = SANDBOX.years.slice(0, i + 1).reduce((s, [, x]) => s + x, 0); return `<div class="gap-row"><span class="lb">SANDBOX ปี ${y}<small>${i ? 'ขยายผล 1 : 4 ผ่านธนาคารท่อนพันธุ์' : 'ท่อนพันธุ์อิทธิจากกรมวิชาการเกษตร'}</small></span><div class="tr"><i style="width:${w(PDONE)}%;background:var(--brand)"></i><i style="width:${w(cum - r)}%;background:#6ee7b7"></i><i style="width:${w(r)}%;background:#10b981"></i></div><span class="v">${fmt(r)} ไร่<small>สะสม ${pct((PDONE + cum) / need, 0)}</small></span></div>`; }).join('')}
-    </div>
-    <div class="msg">${short > 0 ? `ถึงปี ${SANDBOX.years[SANDBOX.years.length - 1][0]} ถ้าใช้ SANDBOX อย่างเดียว ยังขาดอีกประมาณ <b>${fmt(Math.round(short / 100) * 100)} ไร่</b> (≈ ${U.fmtCompact(short * SANDBOX.stalksPerRai)} ลำ) — ดัชนีช่วยให้ท่อนพันธุ์ทุกล็อตลงพื้นที่ที่ลดระบาดได้มากที่สุดก่อน` : 'SANDBOX ร่วมกับที่ส่งเสริมแล้วเพียงพอต่อเป้าหมายภายในปีสุดท้ายของแผน'}</div>`,
-    `${SRC_CMD} · ขยายผล 1 : 4 ตามมติครั้งที่ 2/2569 · สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่`);
+  // เส้นทางสู่เป้า: พันธุ์ต้านทาน/ทนทานเพิ่ม → ระบาดลด (DA.cmdPath ใช้ร่วมกับแท็บเป้าหมายในระบบ)
+  const PATH = PG ? DA.cmdPath({ now: PG.now, target: PG.target, done: PDONE, resistNow: U.isNum(P.resistPct) && U.isNum(P.standing) ? P.resistPct * P.standing : null }) : null;
+  const pathSvg = (p) => {
+    const W = 760, H = 410, L = 64, R = 26, T = 34, B = 44, n = p.pts.length, planN = p.pts.filter((x) => x.plan).length;
+    const ymax = Math.ceil((p.now * 1.08) / 20000) * 20000;
+    const X = (i) => L + (i * (W - L - R)) / (n - 1), Yv = (v) => T + (H - T - B) * (1 - v / ymax);
+    const seg = (key, from, to) => p.pts.slice(from, to + 1).map((x, j) => `${j ? 'L' : 'M'}${X(from + j).toFixed(1)},${Yv(x[key]).toFixed(1)}`).join('');
+    const grid = Array.from({ length: ymax / 20000 + 1 }, (_, k) => k * 20000).map((v) => `<line x1="${L}" x2="${W - R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#e5e7eb"/><text x="${L - 8}" y="${Yv(v) + 5}" text-anchor="end" class="ax">${v ? fmt(v / 1000) + 'k' : '0'}</text>`).join('');
+    const area = `M${X(0)},${Yv(0)}` + p.pts.map((x, i) => `L${X(i)},${Yv(x.resist)}`).join('') + `L${X(n - 1)},${Yv(0)}Z`;
+    const dots = p.pts.map((x, i) => `<circle cx="${X(i)}" cy="${Yv(x.cmd)}" r="7" fill="${i >= planN ? '#fff' : '#dc2626'}" stroke="#dc2626" stroke-width="3"/>
+      <text x="${X(i) + (i === 0 ? -4 : i === n - 1 ? 4 : 0)}" y="${Yv(x.cmd) - 14}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" class="pv red">${fmt(x.cmd)}</text>
+      <circle cx="${X(i)}" cy="${Yv(x.resist)}" r="6" fill="${i >= planN ? '#fff' : '#059669'}" stroke="#059669" stroke-width="3"/>
+      <text x="${X(i) + (i === 0 ? -4 : i === n - 1 ? 4 : 0)}" y="${Yv(x.resist) + 26}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" class="pv grn">${fmt(x.resist)}</text>
+      <text x="${X(i)}" y="${H - 14}" text-anchor="middle" class="yr">${x.year}${i === 0 ? ' (ปัจจุบัน)' : ''}</text>`).join('');
+    return `<svg class="pathc" viewBox="0 0 ${W} ${H}">${grid}
+      <path d="${area}" fill="#10b981" opacity=".12"/>
+      <line x1="${L}" x2="${W - R}" y1="${Yv(p.target)}" y2="${Yv(p.target)}" stroke="#64748b" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="${L + 10}" y="${Yv(p.target) + 22}" text-anchor="start" class="tg">เป้าหมาย ≤ ${fmt(p.target)} ไร่</text>
+      <path d="${seg('cmd', 0, planN - 1)}" fill="none" stroke="#dc2626" stroke-width="4"/>
+      ${n > planN ? `<path d="${seg('cmd', planN - 1, n - 1)}" fill="none" stroke="#dc2626" stroke-width="4" stroke-dasharray="9 7"/>` : ''}
+      <path d="${seg('resist', 0, planN - 1)}" fill="none" stroke="#059669" stroke-width="4"/>
+      ${n > planN ? `<path d="${seg('resist', planN - 1, n - 1)}" fill="none" stroke="#059669" stroke-width="4" stroke-dasharray="9 7"/>` : ''}
+      ${dots}</svg>`;
+  };
+  if (PATH) {
+    const last = PATH.pts[PATH.pts.length - 1], plan = PATH.pts.filter((x) => x.plan), pe = plan[plan.length - 1];
+    slide('split path', 'เส้นทางสู่เป้าลดพื้นที่ระบาด 30%', PATH.reachYear
+      ? `เพิ่มพันธุ์ต้านทาน/ทนทานต่อเนื่อง <em>ลดระบาดถึงเป้าได้ในปี ${PATH.reachYear}</em>`
+      : `SANDBOX ถึงปี ${PATH.planEnd} ปิดได้ราว <i>${pct((PDONE + sbCum) / need, 0)}</i> ของงานที่ต้องทำ`, `
+      <div class="mapcol">${pathSvg(PATH)}
+        <div class="mlegend"><span><i style="background:#dc2626"></i>พื้นที่ระบาดคาดการณ์</span><span><i style="background:#059669"></i>พันธุ์ต้านทาน/ทนทาน (ประมาณ)</span><span><i style="background:none;border-top:3px dashed #64748b;height:0;border-radius:0"></i>ขยายผลต่อหลังแผน SANDBOX</span></div></div>
+      <div class="side steps">
+        <div class="st"><b>${fmt(need)} ไร่</b><span>ต้องเปลี่ยนเป็นพันธุ์ทนโรค<small>ระบาด ${fmt(PG.now)} → เป้า ≤ ${fmt(PG.target)} ไร่</small></span></div>
+        <div class="st"><b>${fmt(PDONE)} ไร่</b><span>ส่งเสริมแล้ว (ปี ${PATH.pts[0].year})</span></div>
+        <div class="st grn"><b>${fmt(sbCum)} ไร่</b><span>SANDBOX ${SANDBOX.years.map(([, r]) => fmt(r)).join(' → ')}<small>ปี ${SANDBOX.years[0][0]}–${PATH.planEnd} · ปิดได้ ${pct((PDONE + sbCum) / need, 0)}</small></span></div>
+        ${PATH.planShort > 0 ? `<div class="st red"><b>${fmt(Math.round(PATH.planShort))} ไร่</b><span>ยังขาดเมื่อจบแผน (≈ ${U.fmtCompact(PATH.planShort * SANDBOX.stalksPerRai)} ลำ)<small>${PATH.reachYear ? `ขยายผล 1 : ${C.CMD_PLAN.multiply} ต่อในปี ${PATH.reachYear} → ถึงเป้า` : 'ต้องเพิ่มแหล่งท่อนพันธุ์'}</small></span></div>` : ''}
+        <div class="st"><b>${pct(PATH.pts[0].resist / P.standing)} → ${pct(last.resist / P.standing)}</b><span>สัดส่วนพันธุ์ต้านทาน/ทนทาน<small>ของพื้นที่ปลูก (ประมาณ)</small></span></div>
+      </div>`,
+      `${SRC_CMD} · SANDBOX ตามมติครั้งที่ 2/2569 · หลังแผนสมมติขยายผล 1 : ${C.CMD_PLAN.multiply} เท่าที่ยังขาด · สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่ (ประมาณขนาดงาน)`);
+  }
 
   /* 8 ข้อเสนอการวาง SANDBOX 500 ไร่ */
   const elig = big.filter((r) => (r.cmdLevel.key === 'critical' || r.cmdLevel.key === 'serious') && r.g && r.g.replant > 0);

@@ -477,6 +477,27 @@ KPP.App = (function () {
     }).filter(Boolean).sort((a, b) => b.replant - a.replant);
   }
 
+  // เส้นคาดการณ์ทั้งจังหวัด: พันธุ์ต้านทาน/ทนทานสะสม กับระบาดที่คาดว่าลดลง (DA.cmdPath)
+  function goalPath() {
+    const g = cmdGoal(null); if (!g) return null;
+    const P = DA.agg(2569, {});
+    return DA.cmdPath({ now: g.now, target: g.target, done: doneTotal(null).lo, resistNow: U.isNum(P.resistPct) && U.isNum(P.standing) ? P.resistPct * P.standing : null, standing: P.standing });
+  }
+  function goalPathHtml() {
+    const p = goalPath(); if (!p) return '';
+    const P = DA.agg(2569, {}), st = P.standing, G = C.CMD_GOAL;
+    const sh = (v) => (U.isNum(v) && st ? U.pct(v / st, 1) : '–');
+    const head = p.reachYear
+      ? `ถ้าขยายผล 1 : ${C.CMD_PLAN.multiply} ต่อเนื่อง จะลดระบาดถึงเป้า ${U.pct(G.reduce, 0)} ได้ใน <b>ปี ${p.reachYear}</b>${p.planShort > 0 ? ` · แผน SANDBOX ถึงปี ${p.planEnd} ยังขาด <b>${U.fmt(p.planShort)}</b> ไร่` : ''}`
+      : `ภายในปี ${C.CMD_PLAN.horizon} ยังไม่ถึงเป้า ต้องเพิ่มแหล่งท่อนพันธุ์`;
+    const rows = p.pts.map((x, i) => `<tr${x.plan ? '' : ' class="dim"'}><td class="l">${x.year}${i === 0 ? ' (ปัจจุบัน)' : x.plan ? ' SANDBOX' : ' ขยายผลต่อ'}</td><td>${U.fmt(x.plant)}</td><td>${U.fmt(x.cum)}</td><td>${U.fmt(x.resist)} <small>(${sh(x.resist)})</small></td><td><b>${U.fmt(x.cmd)}</b>${x.cmd <= p.target + 0.5 && i ? ' ✓' : ''}</td></tr>`).join('');
+    return card2(`แนวทางเพิ่มพื้นที่พันธุ์ต้านทาน-ทนทาน สู่เป้าลดระบาด ${U.pct(G.reduce, 0)} · ทั้งจังหวัด`, srcBadge('ESTIMATE'), `
+      <p style="margin:0 0 8px">${head}</p>
+      <div class="chart-legend" id="pathLegend"></div><div class="chart-box tall"><canvas id="chCmdPath"></canvas></div>
+      <div class="table-wrap"><table class="risk slim"><thead><tr><th>ปี</th><th>ปลูกพันธุ์ทนโรคเพิ่ม (ไร่)</th><th>สะสม (ไร่)</th><th>พื้นที่ต้านทาน/ทนทาน (ไร่, % พื้นที่ปลูก)</th><th>ระบาดคาดการณ์ (ไร่)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">ปีฐาน = ระบาดล่าสุด ${U.fmt(p.now)} ไร่ และส่งเสริมแล้ว ${U.fmt(p.pts[0].cum)} ไร่ · ปี ${C.CMD_PLAN.sandbox[0][0]}–${C.CMD_PLAN.sandbox[C.CMD_PLAN.sandbox.length - 1][0]} ตามแผน SANDBOX (มติครั้งที่ 2/2569) · หลังจากนั้นสมมติขยายผล 1 : ${C.CMD_PLAN.multiply} ต่อปีเท่าที่ยังขาด (เส้นประ) · พื้นที่ต้านทาน/ทนทานปีฐานประมาณจากสัดส่วนในทะเบียน ${U.pct(P.resistPct, 1)} × พื้นที่ปลูก · <b>สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่</b> ใช้ประมาณขนาดงานเท่านั้น</p>`);
+  }
+
   function goalHtml() {
     const G = C.CMD_GOAL, g = cmdGoal(state.district);
     if (!g) return '<p class="hint">ยังไม่มีรายงานระบาดโรคใบด่างสำหรับตั้งเป้าหมาย</p>';
@@ -501,6 +522,7 @@ KPP.App = (function () {
         rows.map(tr).join('')}<tr class="total"><td class="l"><b>รวม</b></td><td>${U.fmt(sum('now'))}</td><td><b>${U.fmt(sum('replant'))}</b></td><td>${U.fmt(sum('done'))}</td><td></td></tr></tbody></table></div>
       ${rows.length > N ? `<p class="more-rows"><button class="btn sm" data-ktoggle="goalAll">${all ? 'ย่อเหลือ ' + N + ' อำเภอ ▴' : 'ดูทั้ง ' + rows.length + ' อำเภอ ▾'}</button></p>` : ''}` : ''}
       <p class="note">ทำแล้ว = พื้นที่พันธุ์ต้านทาน/ทนทานจากการแจกพันธุ์ทุกปี และแปลงส่งเสริม (ตัดซ้ำรายอำเภอ) · คลิกแถวเพื่อดูรายอำเภอ</p>`)
+      + goalPathHtml()
       + more('goalCalc', 'รายละเอียดการคำนวณ: ฐาน · ต้นพันธุ์ · แปลงขยาย', goalCalcHtml());
   }
 
@@ -608,7 +630,7 @@ KPP.App = (function () {
     },
     cmd: {
       tabs: [
-        { id: 'goal', label: `🎯 เป้าหมาย ${Math.round(C.CMD_GOAL.reduce * 100)}%`, html: goalHtml },
+        { id: 'goal', label: `🎯 เป้าหมาย ${Math.round(C.CMD_GOAL.reduce * 100)}%`, html: goalHtml, after: () => CH.cmdPath(goalPath()) },
         { id: 'area', label: 'พื้นที่ระบาด', html: areaHtml,
           after: () => { CH.cmdCompare(state, state.cmdMode); CH.cmdHistory(state); CH.cmdAgeStack(state); CH.cmdVarietyStack(state); CH.varietyClasses(state, 'chCmdVarList', 'cmdVarLegend2'); } },
         { id: 'seed', label: 'การแจกพันธุ์และแปลงส่งเสริม', html: seedHtml },
