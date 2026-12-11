@@ -486,16 +486,20 @@ KPP.App = (function () {
   function goalPathHtml() {
     const p = goalPath(); if (!p) return '';
     const P = DA.agg(2569, {}), st = P.standing, G = C.CMD_GOAL;
-    const sh = (v) => (U.isNum(v) && st ? U.pct(v / st, 1) : '–');
-    const head = p.reachYear
-      ? `ถ้าขยายผล 1 : ${C.CMD_PLAN.multiply} ต่อเนื่อง จะลดระบาดถึงเป้า ${U.pct(G.reduce, 0)} ได้ใน <b>ปี ${p.reachYear}</b>${p.planShort > 0 ? ` · แผน SANDBOX ถึงปี ${p.planEnd} ยังขาด <b>${U.fmt(p.planShort)}</b> ไร่` : ''}`
-      : `ภายในปี ${C.CMD_PLAN.horizon} ยังไม่ถึงเป้า ต้องเพิ่มแหล่งท่อนพันธุ์`;
-    const rows = p.pts.map((x, i) => `<tr${x.plan ? '' : ' class="dim"'}><td class="l">${x.year}${i === 0 ? ' (ปัจจุบัน)' : x.plan ? ' SANDBOX' : ' ขยายผลต่อ'}</td><td>${U.fmt(x.plant)}</td><td>${U.fmt(x.cum)}</td><td>${U.fmt(x.resist)} <small>(${sh(x.resist)})</small></td><td><b>${U.fmt(x.cmd)}</b>${x.cmd <= p.target + 0.5 && i ? ' ✓' : ''}</td></tr>`).join('');
-    return card2(`แนวทางเพิ่มพื้นที่พันธุ์ต้านทาน-ทนทาน สู่เป้าลดระบาด ${U.pct(G.reduce, 0)} · ทั้งจังหวัด`, srcBadge('ESTIMATE'), `
+    const PL = C.CMD_PLAN, nw = p.pts[p.nowIdx], f = p.firstShare;
+    const hist = f && f.year < PL.startYear ? `พันธุ์ต้านทาน/ทนทานปี ${f.year}–${PL.startYear} เพิ่มจาก ${U.pct(f.share, 1)} เป็น ${U.pct(nw.share, 1)} ของพื้นที่ปลูกเท่านั้น · ` : '';
+    const head = hist + (p.reachYear
+      ? `ถ้าขยายผล 1 : ${PL.multiply} ต่อเนื่อง จะลดระบาดถึงเป้า ${U.pct(G.reduce, 0)} ได้ใน <b>ปี ${p.reachYear}</b>${p.planShort > 0 ? ` · แผน SANDBOX ถึงปี ${p.planEnd} ยังขาด <b>${U.fmt(p.planShort)}</b> ไร่` : ''}`
+      : `ภายในปี ${PL.horizon} ยังไม่ถึงเป้า ต้องเพิ่มแหล่งท่อนพันธุ์`);
+    const lab = { hist: 'ข้อมูลจริง (ผังแปลง)', now: 'ปัจจุบัน (รายงาน 9 ธ.ค.)', plan: 'SANDBOX', ext: 'ขยายผลต่อ' };
+    const rows = p.pts.map((x) => `<tr${x.kind === 'ext' ? ' class="dim"' : ''}><td class="l">${x.year} ${lab[x.kind]}</td><td>${x.kind === 'hist' || x.kind === 'now' ? '–' : U.fmt(x.prevCum)}</td><td>${x.kind === 'hist' ? '–' : (x.kind === 'now' ? '' : '+ ') + U.fmt(x.plant)}</td><td>${x.kind === 'hist' ? '–' : '<b>' + U.fmt(x.cum) + '</b>'}</td>
+      <td>${x.incomplete ? `<small>ข้อมูลผังแปลงไม่ครบ (${U.pct(x.cov, 0)} ของปีปกติ) ไม่นำมาใช้</small>` : `${U.fmt(x.resist)} <small>(${U.pct(x.share, 1)})</small>`}</td>
+      <td>${x.kind === 'hist' ? '<small>ยังไม่มีรายงานสำรวจ</small>' : `<b>${U.fmt(x.cmd)}</b>${x.kind !== 'now' && x.cmd <= p.target + 0.5 ? ' ✓' : ''}`}</td></tr>`).join('');
+    return card2(`แนวทางเพิ่มพื้นที่พันธุ์ต้านทาน-ทนทาน สู่เป้าลดระบาด ${U.pct(G.reduce, 0)} · ทั้งจังหวัด ปี ${p.pts[0].year}–${p.pts[p.pts.length - 1].year}`, srcBadge('ESTIMATE'), `
       <p style="margin:0 0 8px">${head}</p>
       <div class="chart-legend" id="pathLegend"></div><div class="chart-box tall"><canvas id="chCmdPath"></canvas></div>
-      <div class="table-wrap"><table class="risk slim"><thead><tr><th>ปี</th><th>ปลูกพันธุ์ทนโรคเพิ่ม (ไร่)</th><th>สะสม (ไร่)</th><th>พื้นที่ต้านทาน/ทนทาน (ไร่, % พื้นที่ปลูก)</th><th>ระบาดคาดการณ์ (ไร่)</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note">ปีฐาน = ระบาดล่าสุด ${U.fmt(p.now)} ไร่ และส่งเสริมแล้ว ${U.fmt(p.pts[0].cum)} ไร่ · ปี ${C.CMD_PLAN.sandbox[0][0]}–${C.CMD_PLAN.sandbox[C.CMD_PLAN.sandbox.length - 1][0]} ตามแผน SANDBOX (มติครั้งที่ 2/2569) · หลังจากนั้นสมมติขยายผล 1 : ${C.CMD_PLAN.multiply} ต่อปีเท่าที่ยังขาด (เส้นประ) · พื้นที่ต้านทาน/ทนทานปีฐานประมาณจากสัดส่วนในทะเบียน ${U.pct(P.resistPct, 1)} × พื้นที่ปลูก · <b>สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่</b> ใช้ประมาณขนาดงานเท่านั้น</p>`);
+      <div class="table-wrap"><table class="risk slim"><thead><tr><th>ปี</th><th>สะสมปีก่อน (ไร่)</th><th>กระจายปีนี้ (ไร่)</th><th>สะสมรวม (ไร่)</th><th>พื้นที่ต้านทาน/ทนทาน (ไร่, % พื้นที่ปลูก)</th><th>พื้นที่ระบาด (ไร่)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">ปี ${p.pts[0].year}–${PL.startYear - 1} = ข้อมูลจริง: สัดส่วนพันธุ์ต้านทาน/ทนทานจากผังแปลงเกษตรกรรมดิจิทัลแต่ละปี × พื้นที่ปลูกปัจจุบัน ${U.fmt(st)} ไร่ (ให้เทียบกันได้) · ยังไม่มีรายงานสำรวจโรคใบด่างก่อนปี ${PL.startYear} · ปีฐาน ${PL.startYear} = ระบาดล่าสุด ${U.fmt(p.now)} ไร่ และส่งเสริมแล้ว ${U.fmt(nw.cum)} ไร่ · ปี ${PL.sandbox[0][0]}–${p.planEnd} ตามแผน SANDBOX (มติครั้งที่ 2/2569) · สะสมรวม = สะสมปีก่อน + กระจายปีนี้ · หลังจากนั้นสมมติขยายผล 1 : ${PL.multiply} ของปีก่อนเต็มกำลัง (เส้นประ) · <b>สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่</b> ใช้ประมาณขนาดงานเท่านั้น</p>`);
   }
 
   function goalHtml() {

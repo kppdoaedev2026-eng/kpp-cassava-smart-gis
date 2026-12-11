@@ -102,18 +102,26 @@ KPP.Charts = (function () {
     make('chCmdHist', { type: 'line', data: { labels: pts.map((p) => lab(p.end)), datasets: [{ data: pts.map((p) => p.pct), borderColor: PAL().red, backgroundColor: PAL().red, borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, tension: 0.25 }] }, options: o });
   }
 
-  /** เส้นคาดการณ์: ระบาดลดลง vs พันธุ์ต้านทาน/ทนทานเพิ่มขึ้น จนถึงเป้า (เส้นประ = หลังแผน SANDBOX) */
+  /** เส้นแนวโน้ม: ข้อมูลจริงย้อนหลัง (พื้นหลังเทา) → ปัจจุบัน → คาดการณ์ (เส้นประ = หลังแผน SANDBOX) */
   function cmdPath(p) {
     if (!p) return;
-    const c = PAL(), gray = css('--text-3') || '#94a3b8', planN = p.pts.filter((x) => x.plan).length;
-    const dash = (ctx) => (ctx.p1DataIndex >= planN ? [6, 5] : undefined);
-    setHtml('pathLegend', legendHtml([[c.red, 'พื้นที่ระบาดคาดการณ์'], [c.green, 'พื้นที่พันธุ์ต้านทาน/ทนทาน (ประมาณ)'], [gray, `เป้าหมาย ≤ ${U.fmt(p.target)} ไร่`], ['<i class="sw" style="background:none;border-top:2px dashed ' + gray + ';height:0"></i>', 'หลังแผน SANDBOX (ขยายผลต่อ)']]));
+    const c = PAL(), gray = css('--text-3') || '#94a3b8';
+    const lastPlan = p.pts.map((x) => x.kind).lastIndexOf('plan');
+    const dash = (ctx) => (ctx.p1DataIndex > lastPlan ? [6, 5] : undefined);
+    const histN = p.nowIdx;
+    setHtml('pathLegend', legendHtml([[c.red, 'พื้นที่ระบาด (จริง → คาดการณ์)'], [c.green, 'พื้นที่พันธุ์ต้านทาน/ทนทาน (จริง → คาดการณ์)'], [gray, `เป้าหมาย ≤ ${U.fmt(p.target)} ไร่`], ['<i class="sw" style="background:none;border-top:2px dashed ' + gray + ';height:0"></i>', 'หลังแผน SANDBOX (ขยายผลต่อ)']]));
     const o = baseOpts(); o.interaction = { mode: 'index', intersect: false };
     o.scales.y.beginAtZero = true; o.scales.y.ticks.callback = (v) => U.fmtCompact(v); o.scales.x.grid.display = false;
-    o.plugins.tooltip.callbacks = { afterBody: (it) => { const x = p.pts[it[0].dataIndex]; return [`ปลูกเพิ่ม ${U.fmt(x.plant)} ไร่ · สะสม ${U.fmt(x.cum)} ไร่`]; }, label: (ctx) => ` ${ctx.dataset.label}: ${U.fmt(ctx.raw)} ไร่` };
-    make('chCmdPath', { type: 'line', data: { labels: p.pts.map((x) => String(x.year)), datasets: [
-      { label: 'ระบาดคาดการณ์', data: p.pts.map((x) => x.cmd), borderColor: c.red, backgroundColor: c.red, borderWidth: 3, pointRadius: 5, tension: 0.2, segment: { borderDash: dash } },
-      { label: 'พันธุ์ต้านทาน/ทนทาน', data: p.pts.map((x) => x.resist), borderColor: c.green, backgroundColor: c.green + '22', fill: true, borderWidth: 3, pointRadius: 5, tension: 0.2, segment: { borderDash: dash } },
+    o.plugins.tooltip.callbacks = { title: (it) => { const x = p.pts[it[0].dataIndex]; return `${x.year} · ${x.kind === 'hist' ? 'ข้อมูลจริง' : x.kind === 'now' ? 'ปัจจุบัน' : 'คาดการณ์'}`; },
+      afterBody: (it) => { const x = p.pts[it[0].dataIndex]; return x.kind === 'hist' ? (x.incomplete ? ['ข้อมูลผังแปลงปีนี้ไม่ครบ'] : [`สัดส่วน ${U.pct(x.share, 1)} ของพื้นที่ปลูก`]) : x.kind === 'now' ? [`ส่งเสริมแล้ว ${U.fmt(x.cum)} ไร่`] : [`สะสมปีก่อน ${U.fmt(x.prevCum)} + กระจายปีนี้ ${U.fmt(x.plant)} = ${U.fmt(x.cum)} ไร่`]; },
+      label: (ctx) => (ctx.raw == null ? null : ` ${ctx.dataset.label}: ${U.fmt(ctx.raw)} ไร่`) };
+    // พื้นหลังช่วงข้อมูลจริง
+    const band = { id: 'histBand', beforeDraw(ch) { if (histN < 1) return; const xs = ch.scales.x, a = ch.chartArea, x1 = (xs.getPixelForValue(histN - 1) + xs.getPixelForValue(histN)) / 2, cx = ch.ctx;
+      cx.save(); cx.fillStyle = dark() ? 'rgba(148,163,184,.10)' : 'rgba(100,116,139,.08)'; cx.fillRect(a.left, a.top, x1 - a.left, a.bottom - a.top);
+      cx.fillStyle = gray; cx.font = '12px sans-serif'; cx.fillText('ข้อมูลจริง', a.left + 6, a.top + 14); cx.fillText('คาดการณ์ →', x1 + 6, a.top + 14); cx.restore(); } };
+    make('chCmdPath', { type: 'line', plugins: [band], data: { labels: p.pts.map((x) => String(x.year)), datasets: [
+      { label: 'พื้นที่ระบาด', data: p.pts.map((x) => x.cmd), borderColor: c.red, backgroundColor: c.red, borderWidth: 3, pointRadius: 5, tension: 0.2, segment: { borderDash: dash } },
+      { label: 'พันธุ์ต้านทาน/ทนทาน', data: p.pts.map((x) => x.resist), borderColor: c.green, backgroundColor: c.green + '22', fill: true, spanGaps: true, borderWidth: 3, pointRadius: 5, tension: 0.2, segment: { borderDash: dash } },
       { label: 'เป้าหมาย', data: p.pts.map(() => p.target), borderColor: gray, borderDash: [4, 4], borderWidth: 2, pointRadius: 0 }
     ] }, options: o });
   }

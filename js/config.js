@@ -21,7 +21,7 @@ KPP.CONFIG = {
     { match: 'กรมการค้าภายใน (สมาคมชาวไร่มันสำปะหลังแห่งประเทศไทย) รอบ 8', project: 'กรมการค้าภายใน KP8' }
   ],
   // แผนเพิ่มพื้นที่พันธุ์ต้านทาน/ทนทาน: SANDBOX ตามมติครั้งที่ 2/2569 แล้วขยายผล 1 : 4 ต่อปี (ใช้ทำเส้นคาดการณ์ cmdPath)
-  CMD_PLAN: { startYear: 2569, sandbox: [[2570, 500], [2571, 2000], [2572, 8000]], multiply: 4, horizon: 2576 },
+  CMD_PLAN: { histFrom: 2567, startYear: 2569, sandbox: [[2570, 500], [2571, 2000], [2572, 8000]], multiply: 4, horizon: 2576 },
   CMD_GOAL: { reduce: 0.30, cuttingsPerRai: 1600, stalksPerRai: 400, multiplyRatio: 10, supportFromYear: 2569 },   // 1 ลำ ≈ 4 ท่อน
   // ระบบติดตามแปลงส่งเสริม CassavaPlot Monitor (Apps Script) — ดึงสรุปสาธารณะ ?api=public (ดู tools/apps_script_public_api.gs)
   // KPP Backend (Apps Script + Google Sheet ส่วนตัว) สำหรับเข้าสู่ระบบแอดมิน/เจ้าหน้าที่ — ใส่ URL /exec หลังติดตั้ง tools/apps_script_kpp_backend.gs
@@ -48,7 +48,7 @@ KPP.CONFIG = {
   DEVELOPER: 'นายดนุพน สุมังคะละ',
   DEVELOPER_TITLE: 'นักวิชาการส่งเสริมการเกษตรปฏิบัติการ',
   DEVELOPER_UNIT: 'กลุ่มส่งเสริมและพัฒนาการผลิต สำนักงานเกษตรจังหวัดกำแพงเพชร',
-  VERSION: '4.18.5',
+  VERSION: '4.18.6',
 
   // การจัดกลุ่มพันธุ์ต่อโรคใบด่าง (ปรับ/เพิ่มพันธุ์ใหม่ได้ใน นำเข้าข้อมูล › ตั้งค่า)
   // ชื่อพันธุ์จับคู่แบบไม่สนคำว่า "พันธุ์"/"มันสำปะหลัง"/ช่องว่าง และรองรับชื่อเรียกอื่น (VARIETY_ALIASES)

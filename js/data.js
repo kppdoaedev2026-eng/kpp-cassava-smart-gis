@@ -537,31 +537,54 @@ KPP.Data = (function () {
     rebuild();
   }
 
+  // สัดส่วนพื้นที่พันธุ์ต้านทาน+ทนทานรายปี จากผังแปลงดิจิทัลหลายปี (data/parcel_trends.js) · comparable=false = ปีที่ข้อมูลไม่ครบ
+  function resistShareByYear() {
+    const T = window.KPP_TRENDS; if (!T || !T.variety) return {};
+    const by = {};
+    T.variety.rows.forEach(([y, , , bi, , rai]) => {
+      const o = by[y] || (by[y] = { rai: 0, rt: 0 });
+      const k = varietyClass(T.breeds[bi]);
+      o.rai += rai; if (k === 'resistant' || k === 'tolerant') o.rt += rai;
+    });
+    Object.keys(by).forEach((y) => { const o = by[y], m = T.years[y] || {}; by[y] = { share: o.rai ? o.rt / o.rai : null, comparable: !!m.comparable, cov: m.coverage_vs_median }; });
+    return by;
+  }
+
   /**
-   * เส้นคาดการณ์รายปี: พื้นที่พันธุ์ต้านทาน/ทนทานสะสม กับพื้นที่ระบาดที่คาดว่าลดลง จนถึงปีที่ถึงเป้าลด 30%
+   * เส้นแนวโน้มรายปี: ข้อมูลจริงย้อนหลัง (histFrom → ปีก่อนปัจจุบัน) + ปัจจุบัน + คาดการณ์จนถึงปีที่ถึงเป้าลด 30%
+   * kind: hist = ข้อมูลจริงย้อนหลัง (มีเฉพาะสัดส่วนพันธุ์ ยังไม่มีรายงานระบาดก่อนปี 2569) · now · plan = SANDBOX · ext = ขยายผลต่อ
+   * สะสม (cum) = สะสมปีก่อน (prevCum) + กระจายปีนี้ (plant) · หลังแผนขยาย 1 : multiply ของปีก่อนเต็มกำลังจนถึงเป้า
+   * พื้นที่ต้านทาน/ทนทานทุกปี = สัดส่วน × พื้นที่ปลูกปัจจุบัน (standing) เพื่อให้เทียบกันได้ · ปีอนาคต = ปีฐาน + ปลูกเพิ่มสะสม
    * สมมติฐาน: ปลูกพันธุ์ทนโรคแทน 1 ไร่ ลดระบาด 1 ไร่ (ประมาณขนาดงาน ไม่ใช่แบบจำลองการระบาด)
-   * ปีฐาน = ปัจจุบัน (ทำแล้ว done) · ปีแผน = SANDBOX (C.CMD_PLAN.sandbox) · หลังแผน ขยาย 1 : multiply ต่อปี เท่าที่ยังขาด
    */
-  function cmdPath({ now, target, done = 0, resistNow = null }) {
+  function cmdPath({ now, target, done = 0, resistNow = null, standing = null }) {
     const PL = C.CMD_PLAN;
     if (!U.isNum(now) || !U.isNum(target)) return null;
-    const pt = (y, plant, cum, plan) => ({ year: y, plant, cum, plan, cmd: Math.max(0, now - cum), resist: U.isNum(resistNow) ? resistNow + cum - done : null });
-    const pts = [Object.assign(pt(PL.startYear, done, done, true), { cmd: now })];
+    const pts = [], sh = resistShareByYear();
+    for (let y = PL.histFrom; y < PL.startYear; y++) {
+      const h = sh[y] || {};
+      const ok = h.comparable && U.isNum(h.share) && U.isNum(standing);
+      pts.push({ year: y, kind: 'hist', plant: null, cum: null, cmd: null, resist: ok ? h.share * standing : null, share: ok ? h.share : null, incomplete: !ok, cov: h.cov });
+    }
+    const pt = (y, kind, plant, cum) => { const prevCum = cum - plant, resist = U.isNum(resistNow) ? resistNow + cum - done : null; return { year: y, kind, plant, prevCum, cum, cmd: Math.max(0, now - cum), resist, share: U.isNum(resist) && standing ? resist / standing : null }; };
+    pts.push(Object.assign(pt(PL.startYear, 'now', done, done), { cmd: now }));
     let cum = done, prev = 0;
-    PL.sandbox.forEach(([y, r]) => { cum += r; prev = r; pts.push(pt(y, r, cum, true)); });
+    PL.sandbox.forEach(([y, r]) => { cum += r; prev = r; pts.push(pt(y, 'plan', r, cum)); });
     let y = PL.sandbox[PL.sandbox.length - 1][0];
     while (now - cum > target + 0.5 && y < PL.horizon) {
-      y++; const r = Math.min(prev * PL.multiply, now - cum - target); cum += r; prev = r; pts.push(pt(y, r, cum, false));
+      y++; const r = prev * PL.multiply; cum += r; prev = r; pts.push(pt(y, 'ext', r, cum));   // ขยายผล 1 : multiply เต็มกำลัง บวกต่อจากสะสมปีก่อน
     }
     const hit = pts.find((p) => p.year > PL.startYear && p.cmd <= target + 0.5);
     const planEnd = PL.sandbox[PL.sandbox.length - 1][0];
-    return { pts, target, now, need: Math.max(0, now - target), reachYear: hit ? hit.year : null, planEnd,
+    const first = pts.find((p) => U.isNum(p.share));
+    return { pts, target, now, need: Math.max(0, now - target), reachYear: hit ? hit.year : null, planEnd, nowIdx: pts.findIndex((p) => p.kind === 'now'),
+      firstShare: first ? { year: first.year, share: first.share } : null,
       planShort: Math.max(0, (pts.find((p) => p.year === planEnd) || {}).cmd - target) };
   }
 
   // มีรายงานใบด่างรายตำบลจริงในรอบล่าสุดหรือไม่ (ใช้เปิด/ปิดข้อความ "มีเฉพาะรายอำเภอ")
   const hasTambonCmd = () => !!(D.rep.cmd && D.rep.cmd.tambons && Object.keys(D.rep.cmd.tambons).length);
-  return { D, hasTambonCmd, cmdPath, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
+  return { D, hasTambonCmd, cmdPath, resistShareByYear, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
     nearestPest, nearest, hasTricho, resolveDistrict, resolveTambon, addImportRecords, clearImports, setFloodPolygons, saveSettings,
     RRW, RR_BREAKS, CMD_BREAKS, varietyClass, setVarietyClass, addVariety, resetVarieties, allVarieties, canon, ageMonthsAtPeak, DIS, VK, LV4 };
 })();
