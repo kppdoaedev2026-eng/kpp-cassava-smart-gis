@@ -26,6 +26,7 @@ KPP.Admin = (function () {
     b.classList.toggle('on', loggedIn());
     document.body.classList.toggle('is-staff', loggedIn());
     document.body.classList.toggle('is-admin', loggedIn() && isAdmin());
+    if (KPP.App && KPP.App.update) KPP.App.update();   // แสดง/ซ่อนค่าประมาณการผลผลิตตามสถานะเข้าสู่ระบบ
   }
 
   function open() {

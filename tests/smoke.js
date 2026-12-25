@@ -107,6 +107,32 @@ window.KPPSmoke = (function () {
       ['2566/67', '2567/68', '−181,965', '−152,960', '+25,843', '−54,848'].forEach((s) => { if (!tx.includes(s)) fail('เพราะอะไร', 'ทั้งจังหวัด 2566/67 → 2567/68 ต้องแสดง ' + s); });
       if (!CHS.chWhy) fail('เพราะอะไร', 'ไม่มีกราฟแยกสาเหตุ chWhy');
     }
+    /* ค่าประมาณการผลผลิต: หน้าสาธารณะต้องไม่มี · เจ้าหน้าที่ (เข้าสู่ระบบ) เห็นและส่งออกได้ */
+    const estText = () => doc.getElementById('sideBody').innerText + ' ' + [...doc.querySelectorAll('.kpi')].map((k) => k.innerText).join(' ');
+    const estDs = () => ((CHS.chProdTrend || { data: { datasets: [] } }).data.datasets.find((d) => d.label === 'ผลผลิตประมาณการ') || { data: [] }).data.filter((v) => v != null);
+    const pubCheck = async (who) => {
+      for (const t of ['dash', 'price']) {
+        goTab(t); await sleep(150);
+        if (/ประมาณการผลผลิต|มูลค่าประมาณการ|ผลผลิตประมาณการ/.test(estText())) fail('ประมาณการ', `${who}: แท็บ ${t} หน้าสาธารณะต้องไม่แสดงค่าประมาณการผลผลิต`);
+        if (t === 'dash' && estDs().length) fail('ประมาณการ', `${who}: กราฟหน้าสาธารณะต้องไม่มีจุดผลผลิตประมาณการ`);
+      }
+      if (K.App.prodEstimate().length) fail('ประมาณการ', `${who}: prodEstimate() ต้องว่างเมื่อไม่ได้เข้าสู่ระบบ`);
+    };
+    goMod('prod'); await sleep(150);
+    if (K.Admin) fail('ประมาณการ', 'หน้าสาธารณะต้องไม่โหลด admin.js');
+    await pubCheck('ทั้งจังหวัด');
+    K.App.selectDistrict('6201'); await sleep(200); await pubCheck('รายอำเภอ'); K.App.selectDistrict(null); await sleep(200);
+    K.Admin = { loggedIn: () => true, refresh() {} };       // จำลองเจ้าหน้าที่ที่เข้าสู่ระบบแล้ว
+    try {
+      K.App.update(); await sleep(250); goTab('dash'); await sleep(150);
+      if (!/ประมาณการผลผลิต ฤดู 2569\/70/.test(estText())) fail('ประมาณการ', 'เจ้าหน้าที่ต้องเห็นการ์ดประมาณการผลผลิต ฤดู 2569/70');
+      if (estDs().length !== 1) fail('ประมาณการ', 'เจ้าหน้าที่ต้องเห็นจุดผลผลิตประมาณการ 1 จุดในกราฟ');
+      const er = K.App.prodEstimate();
+      if (er.length !== 12 || er[0].scope !== 'ทั้งจังหวัด' || er.some((r) => !(r.production > 0) || r.season !== '2569/70' || !(r.prodLo <= r.production && r.production <= r.prodHi)))
+        fail('ประมาณการ', `prodEstimate() เจ้าหน้าที่ต้องได้ 12 แถว (จังหวัด + 11 อำเภอ) ฤดู 2569/70 ได้ ${er.length}`);
+      if (!K.Exporter || typeof K.Exporter.estimateRows !== 'function' || !K.Exporter.estimateRows().length) fail('ประมาณการ', 'ส่งออก: ไม่มีชีตประมาณการสำหรับเจ้าหน้าที่');
+    } finally { delete K.Admin; K.App.update(); await sleep(250); }
+    if (K.Exporter && K.Exporter.estimateRows && K.Exporter.estimateRows().length) fail('ประมาณการ', 'ส่งออกหน้าสาธารณะต้องไม่มีชีตประมาณการ');
     goMod('overview'); await sleep(150);
 
     win.console.error = origErr;

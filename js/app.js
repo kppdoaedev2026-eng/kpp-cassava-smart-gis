@@ -629,7 +629,7 @@ KPP.App = (function () {
       tabs: [
         { id: 'dash', label: 'แดชบอร์ดการผลิต', html: prodDashHtml, after: () => {
             const ser = prodSeries(state.district), off = offOf(ser), gap = ser.filter((r) => r.missing).map((r) => r.season), e = ser.find((r) => r.reg), n = document.getElementById('prodTrendNote');
-            if (n) n.textContent = `ฤดู ${off[0].season}–${off[off.length - 1].season} สถิติทางการ (${state.district ? 'รายอำเภอ' : 'ทั้งจังหวัด สศก.'})${gap.length ? ` · ฤดู ${gap.join(', ')} ยังไม่มีสถิติ (เว้นช่อง)` : ''}${e ? ` · ฤดู ${e.season} = พื้นที่ขึ้นทะเบียนเกษตรกร (คนละนิยาม ไม่ต่อเส้น) และผลผลิตประมาณการ (พื้นที่คงเหลือ × ผลผลิตเฉลี่ยต่อไร่ 3 ฤดูล่าสุด)` : ''}`;
+            if (n) n.textContent = `ฤดู ${off[0].season}–${off[off.length - 1].season} สถิติทางการ (${state.district ? 'รายอำเภอ' : 'ทั้งจังหวัด สศก.'})${gap.length ? ` · ฤดู ${gap.join(', ')} ยังไม่มีสถิติ (เว้นช่อง)` : ''}${e ? ` · ฤดู ${e.season} = พื้นที่ขึ้นทะเบียนเกษตรกร (คนละนิยาม ไม่ต่อเส้น)${e.est ? ' และผลผลิตประมาณการสำหรับเจ้าหน้าที่ (พื้นที่คงเหลือ × ผลผลิตเฉลี่ยต่อไร่ 3 ฤดูล่าสุด)' : ''}` : ''}`;
             CH.prod(state, ser, prodCal(state.district));
           } },
         { id: 'why', label: 'เพราะอะไร', html: whyHtml, after: () => { const w = whyPick(state.district).w; if (w && !state.tambon) CH.why(w); } },
@@ -1042,15 +1042,23 @@ KPP.App = (function () {
 
   /* ---------- สถานการณ์การผลิต: สถิติทางการรายปี + ทะเบียน 2569 + ปฏิทินการผลิตจากผังแปลง + ราคา ---------- */
   // แกนรายฤดู: สถิติทางการ (ทั้งจังหวัด = สศก. 17 ฤดู · รายอำเภอ = สถิติจังหวัด + สศก. 2567/68) แล้วเว้นช่องฤดูที่ไม่มี ต่อด้วยทะเบียนเกษตรกร (คนละนิยาม แยกชุด)
+  // ค่าประมาณการผลผลิตแสดงเฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ (admin.html) หน้าสาธารณะแสดงเฉพาะสถิติทางการและพื้นที่ขึ้นทะเบียน
+  const staff = () => !!(KPP.Admin && KPP.Admin.loggedIn && KPP.Admin.loggedIn());
   function prodSeries(dcode) {
     const out = DA.trend({ district: dcode }).filter((x) => x.kind === 'official').map((x) => ({ year: x.year, season: x.season, src: x.src.prod || 'OFFICIAL',
       planted: x.planted, harvested: x.harvested, production: x.production, yield: U.yieldKgPerRai(x.production, x.harvested) }));
     const last3 = out.filter((r) => U.isNum(r.production) && r.harvested > 0).slice(-3), h3 = last3.reduce((a, r) => a + r.harvested, 0), p3 = last3.reduce((a, r) => a + r.production, 0);
     const ref = U.yieldKgPerRai(p3, h3), ymin = Math.min(...last3.map((r) => r.yield)), ymax = Math.max(...last3.map((r) => r.yield));
     const reg = DA.D.rep.registry, rr = reg ? (dcode ? reg.districts[dcode] : reg.province) : null, ry = C.REGISTRY_YEARS[C.REGISTRY_YEARS.length - 1];
-    if (rr) out.push({ year: ry, season: DA.season(ry), reg: true, est: true, planted: rr.rai, harvested: rr.remain, production: rr.remain * ref / 1000, yield: null,
+    if (rr && staff()) out.push({ year: ry, season: DA.season(ry), reg: true, est: true, planted: rr.rai, harvested: rr.remain, production: rr.remain * ref / 1000, yield: null,
       prodLo: rr.remain * ymin / 1000, prodHi: rr.remain * ymax / 1000, refYield: ref, refSeasons: last3.map((r) => r.season) });
+    else if (rr) out.push({ year: ry, season: DA.season(ry), reg: true, est: false, planted: rr.rai, harvested: rr.remain, production: null, yield: null });
     return CASSAVA.fillGaps(out).map((x) => (x.missing ? { season: x.season, missing: true } : x));
+  }
+  /** ตารางประมาณการ (จังหวัด + รายอำเภอ) สำหรับเจ้าหน้าที่ส่งออก · ไม่ได้เข้าสู่ระบบคืนค่าว่าง */
+  function prodEstimate() {
+    if (!staff()) return [];
+    return [null, ...DA.D.districts.map((d) => d.code)].map((c) => { const e = prodSeries(c).find((r) => r.est); return e && { scope: c ? DA.D.dByCode[c].name : 'ทั้งจังหวัด', code: c || '', season: e.season, remain: e.harvested, refYield: e.refYield, refSeasons: e.refSeasons.join('–'), production: e.production, prodLo: e.prodLo, prodHi: e.prodHi }; }).filter(Boolean);
   }
   const offOf = (ser) => ser.filter((r) => !r.reg && !r.missing && U.isNum(r.production));
 
@@ -1128,7 +1136,7 @@ KPP.App = (function () {
         info: li(`ค่าเฉลี่ย ${off.length} ฤดู (${off[0].season}–${L.season}) ${U.fmt(mean)} กก./ไร่`, 'ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว'), src: L.src })
       + (pr ? card({ accent: '#6250d6', label: 'ราคาหัวมันสด', value: pr.price.toFixed(2), unit: 'บาท/กก.', sub: `ณ ${thDate(pr.date)}`,
         info: li(`พื้นที่: ${U.esc(pr.place)}`, `ถ้าขายผลผลิตฤดู ${L.season} ทั้งหมดที่ราคานี้ ≈ ${U.fmtCompact(L.production * 1000 * pr.price)} บาท`), src: 'PRICE' }) : '')
-      + (e ? card({ accent: '#2a78d6', label: `ประมาณการผลผลิต ฤดู ${e.season}`, value: tons(e.production), unit: e.production >= 1e6 ? 'ล้านตัน' : 'ตัน', chip: kchip('warn', 'ค่าประมาณ'),
+      + (e && e.est ? card({ accent: '#2a78d6', label: `ประมาณการผลผลิต ฤดู ${e.season}`, value: tons(e.production), unit: e.production >= 1e6 ? 'ล้านตัน' : 'ตัน', chip: kchip('warn', 'ค่าประมาณ'),
         sub: `ช่วง ${tons(e.prodLo, e.production)}–${tons(e.prodHi, e.production)} ${e.production >= 1e6 ? 'ล้านตัน' : 'ตัน'}`,
         info: li(`พื้นที่คงเหลือที่ขึ้นทะเบียน ${U.fmt(e.harvested)} ไร่ × ผลผลิตเฉลี่ย ${U.fmt(e.refYield)} กก./ไร่ (ฤดู ${e.refSeasons[0]}–${e.refSeasons[e.refSeasons.length - 1]})`,
           'คิดจากทะเบียนเกษตรกรที่ยังขึ้นทะเบียนไม่ครบ จึงต่ำกว่าผลผลิตจริง ไม่ควรเทียบกับสถิติทางการของฤดูก่อน'), src: 'PROJECTED' }) : '')
@@ -1164,7 +1172,7 @@ KPP.App = (function () {
       ${pr ? `<div class="goal-grid">
         <div><span>ราคาล่าสุด (${thDate(pr.date)})</span><b>${pr.price.toFixed(2)}</b> บาท/กก. <small>${U.esc(pr.kind)} · ${U.esc(pr.place)}</small></div>
         <div><span>มูลค่าผลผลิตฤดู ${L.season} (ราคานี้)</span><b>${U.fmtCompact(L.production * 1000 * pr.price)}</b> บาท <small>${U.fmt(L.production)} ตัน</small></div>
-        ${e ? `<div><span>มูลค่าประมาณการ ฤดู ${e.season}</span><b>${U.fmtCompact(e.production * 1000 * pr.price)}</b> บาท <small>ช่วง ${U.fmtCompact(e.prodLo * 1000 * pr.price)}–${U.fmtCompact(e.prodHi * 1000 * pr.price)} บาท</small></div>` : ''}
+        ${e && e.est ? `<div><span>มูลค่าประมาณการ ฤดู ${e.season}</span><b>${U.fmtCompact(e.production * 1000 * pr.price)}</b> บาท <small>ช่วง ${U.fmtCompact(e.prodLo * 1000 * pr.price)}–${U.fmtCompact(e.prodHi * 1000 * pr.price)} บาท</small></div>` : ''}
       </div>` : '<p class="hint">ยังไม่มีข้อมูลราคา</p>'}
       <div class="table-wrap"><table class="risk"><thead><tr><th>วันที่</th><th>พื้นที่</th><th>ชนิดราคา</th><th>บาท/กก.</th><th>แหล่งที่มา</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${thDate(p.date)}</td><td class="l">${U.esc(p.place)}</td><td class="l">${U.esc(p.kind)}</td><td><b>${p.price.toFixed(2)}</b></td><td class="l"><a href="${U.esc(p.url)}" target="_blank" rel="noopener">${U.esc(p.src)}</a></td></tr>`).join('')}</tbody></table></div>
       <p class="note">มูลค่าคำนวณจากราคาจุดเดียว ใช้เพื่อประมาณขนาดเศรษฐกิจเท่านั้น · ราคาหัวมันขึ้นกับเปอร์เซ็นต์แป้งและช่วงเวลา · ควรเพิ่มราคารายสัปดาห์จาก สศก./สำนักงานพาณิชย์จังหวัด (แก้ไขรายการที่ PRICES ใน js/config.js)</p>`);
@@ -1495,7 +1503,7 @@ KPP.App = (function () {
     setTimeout(() => { measureHeader(); M.map.invalidateSize(); Object.values(CH.charts).forEach((c) => c.resize()); M.fitScope(); }, 250);
   }
 
-  return { init, state, update, summaryHtml, cmdGoal, doneTotal, programYear, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
+  return { init, state, update, prodEstimate, summaryHtml, cmdGoal, doneTotal, programYear, loadPlotMonitor, selectDistrict, selectTambon, setYear, setDisease, setModule, renderLayerPanel, showTab, activeTab, openAtlas };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

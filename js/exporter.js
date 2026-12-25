@@ -165,6 +165,9 @@ KPP.Exporter = (function () {
   const r0 = (v) => (U.isNum(v) ? Math.round(v) : null);
   const r4 = (v) => (U.isNum(v) ? +v.toFixed(4) : null);
 
+  /** ชีตประมาณการผลผลิต: มีเฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ */
+  const estimateRows = () => KPP.App.prodEstimate().map((r) => ({ 'พื้นที่': r.scope, 'รหัส': r.code, 'ฤดู': r.season, 'พื้นที่ขึ้นทะเบียนคงเหลือ (ไร่)': r0(r.remain), 'ผลผลิตเฉลี่ยอ้างอิง (กก./ไร่)': r0(r.refYield), 'ฤดูอ้างอิง': r.refSeasons, 'ประมาณการผลผลิต (ตัน)': r0(r.production), 'ช่วงต่ำ (ตัน)': r0(r.prodLo), 'ช่วงสูง (ตัน)': r0(r.prodHi), 'หมายเหตุ': 'ค่าประมาณ ไม่ใช่สถิติทางการ · ใช้ภายในเจ้าหน้าที่' }));
+
   async function xlsx() {
     await KPP.U.lib('xlsx');
     const S = KPP.App.state;
@@ -184,6 +187,7 @@ KPP.Exporter = (function () {
     add(tRows, 'รายตำบล 2569');
     if (window.KPP_LDD) add(window.KPP_LDD.table7.rows.map((r) => ({ 'อำเภอ': r.district, 'ศักยภาพ S1': r.potential.S1, 'ศักยภาพ S2': r.potential.S2, 'ศักยภาพ S3': r.potential.S3, 'ศักยภาพ N': r.potential.N, 'ปลูก S1': r.planted.S1, 'ปลูก S2': r.planted.S2, 'ปลูก S3': r.planted.S3, 'ปลูก N': r.planted.N, 'คงเหลือ S1': r.remaining.S1, 'คงเหลือ S2': r.remaining.S2 })), 'LDD ความเหมาะสมดิน');
     add(DA.trend({}).filter((x) => !x.missing).map((x) => ({ 'ฤดู': x.season, 'ชนิดข้อมูล': x.kind === 'registry' ? 'ทะเบียนเกษตรกร' : 'สถิติทางการ', 'พื้นที่ปลูก': r0(x.planted), 'ผลผลิต (ตัน)': r0(x.production), 'ผลผลิตเฉลี่ย': r0(x.yield), '% ระบาดใบด่าง*': r4(x.cmdPct), 'แหล่งข้อมูล': srcL(x.src.area) })), 'แนวโน้มรายฤดู');
+    { const er = estimateRows(); if (er.length) add(er, 'ประมาณการผลผลิต (จนท.)'); }
     add([['กลุ่มพันธุ์', 'พันธุ์'], ...C.VARIETY_CLASSES.map((v) => [v.label, DA.allVarieties().filter((n) => DA.varietyClass(n) === v.key).join(', ')])], 'กลุ่มพันธุ์');
     add([['แหล่งข้อมูล', 'คำอธิบาย'], ...Object.values(C.SOURCES).map((s) => [s.label, s.note]), ['สูตร', 'ผลผลิตเฉลี่ย (กก./ไร่) = ผลผลิตรวม (ตัน) ÷ เนื้อที่เก็บเกี่ยว (ไร่) × 1,000'], ['ผู้พัฒนา', C.DEVELOPER + ' ' + C.DEVELOPER_TITLE + ' ' + C.DEVELOPER_UNIT]], 'แหล่งข้อมูล');
     XLSX.writeFile(wb, `สรุปมันสำปะหลังกำแพงเพชร_${S.year}_${stamp()}.xlsx`);
@@ -200,5 +204,5 @@ KPP.Exporter = (function () {
     U.download(`kpp_cassava_districts_${S.year}.geojson`, JSON.stringify(fc), 'application/geo+json');
   }
 
-  return { png, pdf, xlsx, geojson, atlas };
+  return { png, pdf, xlsx, geojson, atlas, estimateRows };
 })();
