@@ -48,6 +48,10 @@ t('หน้าเกาะ 3 มิติ: ไม่มีคาดการณ
   const meta = JSON.parse(fs.readFileSync(path.join(R, 'assets/3d/island_meta.json'), 'utf8'));
   assert.strictEqual(meta.districts.length, 11);
   assert.ok(meta.river && meta.river.lines.length >= 1 && /OpenStreetMap/.test(meta.river.source), 'แม่น้ำปิงต้องมีแหล่งที่มา');
+  assert.ok(meta.terrain && /Terrain Tiles/.test(meta.terrain.source) && meta.terrain.elev.length === meta.terrain.nx * meta.terrain.ny && meta.terrain.exag > 1, 'ภูมิประเทศต้องมีแหล่งที่มาและตารางครบ');
+  const lm = meta.landmarks.items;
+  assert.ok(/OpenStreetMap/.test(meta.landmarks.source) && lm.some((l) => l.main && l.name === 'น้ำตกคลองลาน' && l.code === '6203') && lm.every((l) => /^node\/\d+$/.test(l.osm)), 'น้ำตกคลองลานและจุดสำคัญต้องมาจาก OSM พร้อมรหัสอ้างอิง');
+  ['loaders/DRACOLoader.js', 'libs/draco/draco_decoder.wasm', 'libs/draco/draco_wasm_wrapper.js'].forEach((f) => assert.ok(fs.existsSync(path.join(R, 'vendor/three/addons', f)), 'ต้องมี ' + f));
   assert.ok(meta.map && /Natural Earth/.test(meta.map.source) && meta.map.countries.some((c) => c.iso === 'THA') && meta.map.kpp.length > 10, 'แผนที่ประเทศไทยด้านล่างต้องมีแหล่งที่มาและตำแหน่งจังหวัด');
   const glb = ['island.glb', 'cassava.glb'].map((f) => fs.statSync(path.join(R, 'assets/3d', f)).size);
   assert.ok(glb[0] + glb[1] < 3 * 1024 * 1024, 'GLB รวมต้องไม่เกิน 3 MB ได้ ' + (glb[0] + glb[1]));

@@ -4,11 +4,13 @@
  * - สีท้องฟ้า/ภูเขา/ผืนดิน = ผลผลิตต่อไร่ทั้งจังหวัดของฤดูนั้น เทียบช่วงต่ำสุด–สูงสุดของ 17 ฤดู
  * - สันเขาด้านล่าง = ผลผลิตทั้งจังหวัดรายฤดู (สศก.) ลากเพื่อย้อนดู
  * - แม่น้ำปิง: แนวจาก OpenStreetMap (ODbL)
+ * - ผิวเกาะ: ความสูงจริง (Terrain Tiles/SRTM) ขยาย 7 เท่า · ยอดเขา/น้ำตก: OpenStreetMap · ต้นมันขึ้นเฉพาะที่ต่ำกว่า ~350 ม. และไม่ชัน
  * ป้ายฤดูใช้ engine/season.js (CASSAVA) เท่านั้น
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const CS = window.CASSAVA, OFF = window.KPP_OFFICIAL, ST = window.KPP_STATS;
 const $ = (id) => document.getElementById(id);
@@ -35,7 +37,7 @@ let META = null, districts = {}, labelEls = {};
 /* ---------- ตัวช่วยสี ---------- */
 const C = (h) => new THREE.Color(h);
 const PALETTE = { // [ผลผลิตต่อไร่ต่ำ, สูง]
-  skyTop: [C('#b9c6cf'), C('#3f97e8')], horizon: [C('#f2dcae'), C('#d6efff')], mountain: [C('#a39a6b'), C('#4c8a5a')],
+  skyTop: [C('#b9c6cf'), C('#3f97e8')], horizon: [C('#f2dcae'), C('#d6efff')], mountain: [C('#8a9a5b'), C('#2f6f45')],
   land: [C('#b9bd78'), C('#8fc463')],
 };
 const mix = (k, t) => PALETTE[k][0].clone().lerp(PALETTE[k][1], t);
@@ -49,6 +51,21 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ======================= ฉาก 3 มิติ ======================= */
 let renderer, scene, camera, controls, sky, river, sun, fx = { islets: [], clouds: [], mats: [] }, mtnMats = [], landMats = [], plants = [], clock = new THREE.Clock();
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+// มุมเริ่มต้น: มองจากตะวันออกเฉียงใต้ ต่ำเฉียง เห็นที่ราบลุ่มปิงด้านหน้า เทือกเขาตะวันตกเป็นฉากหลัง ใต้เกาะ และแผนที่ไทยด้านล่าง
+const HOME = MOBILE ? { pos: new THREE.Vector3(50, 15, 26), tgt: new THREE.Vector3(-0.5, -5.5, 0.5) } : { pos: new THREE.Vector3(33, 10.5, 15), tgt: new THREE.Vector3(-1, -2.2, 0.5) };
+let camAnim = 0;
+function camTo(pos, tgt, ms = 1100) {
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), s0 = performance.now();
+  cancelAnimationFrame(camAnim);
+  const step = (now) => { const k = Math.min(1, (now - s0) / ms), e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(p0, pos, e); controls.target.lerpVectors(t0, tgt, e); if (k < 1) camAnim = requestAnimationFrame(step); };
+  camAnim = requestAnimationFrame(step);
+}
+function zoomBy(f) {
+  setSpin(false);
+  const off = camera.position.clone().sub(controls.target), d = Math.max(controls.minDistance, Math.min(controls.maxDistance, off.length() * f));
+  camTo(controls.target.clone().add(off.setLength(d)), controls.target.clone(), 450);
+}
 
 function initScene() {
   renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: 'high-performance' });
@@ -63,11 +80,11 @@ function initScene() {
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(MOBILE ? 50 : 38, innerWidth / innerHeight, 0.1, 500);
-  camera.position.set(0, MOBILE ? 16 : 10, MOBILE ? 66 : 40);
+  camera.position.copy(HOME.pos);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, MOBILE ? -7 : -2.5, 0);
+  controls.target.copy(HOME.tgt);
   controls.enableDamping = true;
-  controls.minDistance = 14; controls.maxDistance = 75;
+  controls.minDistance = 9; controls.maxDistance = 80;
   controls.maxPolarAngle = Math.PI * 0.56; controls.minPolarAngle = 0.3;   // มองจากใต้ระดับเกาะได้เล็กน้อย เห็นหน้าผาและแผนที่ด้านล่าง
   controls.autoRotate = !reduced; controls.autoRotateSpeed = 0.45;
   controls.enablePan = false;
@@ -94,6 +111,7 @@ function initScene() {
 
 
   addEventListener('resize', onResize);
+  viewOffset();
   renderer.domElement.addEventListener('pointerdown', (e) => { ptr.down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', onPick);
   renderer.domElement.addEventListener('pointermove', onHover);
@@ -103,17 +121,34 @@ function layoutVars() {
   const r = document.documentElement.style, h = document.querySelector('.ihead'), f = document.querySelector('.ridge-wrap');
   r.setProperty('--head', h.offsetHeight + 'px'); r.setProperty('--foot', f.offsetHeight + 'px');
 }
+// จอกว้าง: เลื่อนจุดกลางภาพไปทางขวาครึ่งความกว้างการ์ดซ้าย ไม่ให้การ์ดบังเกาะ
+function viewOffset() {
+  const card = $('info'), w = innerWidth >= 1024 && card ? card.offsetWidth + 14 : 0;
+  if (w) camera.setViewOffset(innerWidth, innerHeight, -w / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+}
 function onResize() {
   layoutVars();
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; viewOffset(); camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); drawRidge();
 }
 
 /* พิกัด Blender (x ตะวันออก, y เหนือ) → three (x, ขึ้น, -y) */
 const P3 = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
 
+/* ความสูงจริง (เมตร) และระดับผิวเกาะ ณ จุด (x, y) จากตาราง DEM ใน island_meta.json */
+function elevAt(x, y) {
+  const T = META.terrain; if (!T) return 0;
+  const fx = (x - T.x0) / T.step, fy = (y - T.y0) / T.step;
+  const i = Math.max(0, Math.min(T.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(T.ny - 2, Math.floor(fy))), u = fx - i, v = fy - j, e = T.elev;
+  return (e[j * T.nx + i] * (1 - u) + e[j * T.nx + i + 1] * u) * (1 - v) + (e[(j + 1) * T.nx + i] * (1 - u) + e[(j + 1) * T.nx + i + 1] * u) * v;
+}
+const hAt = (x, y) => (META.terrain ? H + Math.max(0, elevAt(x, y) - META.terrain.e0) / (META.proj.scale_km * 1000) * META.terrain.exag : H);
+const slopeAt = (x, y) => Math.hypot(hAt(x + 0.08, y) - hAt(x - 0.08, y), hAt(x, y + 0.08) - hAt(x, y - 0.08)) / 0.16;
+const CROP_MAX_ELEV = 350, CROP_MAX_SLOPE = 0.35;   // ต้นมันไม่ขึ้นบนยอดเขา/ที่ชัน (ตรงกับความจริงว่าปลูกในที่ราบและเนินเตี้ย)
+
 async function loadModels() {
   const gl = new GLTFLoader();
+  gl.setDRACOLoader(new DRACOLoader().setDecoderPath('vendor/three/addons/libs/draco/').setDecoderConfig({ type: 'wasm' }));
   const [isl, cas] = await Promise.all([gl.loadAsync('assets/3d/island.glb'), gl.loadAsync('assets/3d/cassava.glb')]);
   isl.scene.traverse((o) => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
@@ -130,7 +165,7 @@ async function loadModels() {
     districts[d.code] = { node, d, mats, y: 0, ty: 0, base: node.position.clone() };
   });
   buildRiver();
-  buildMap(); buildWaterfall(); buildClouds();
+  buildMap(); buildWaterfall(); buildClouds(); buildMist(); buildLandmarks();
   buildPlants(cas.scene);
 }
 
@@ -198,7 +233,7 @@ function buildWaterfall() {
   const pos = [], uv = [], idx = [], N = 30, W = 0.16;
   for (let i = 0; i <= N; i++) {
     const k = i / N, drop = k * 9.5, out = Math.sqrt(k) * 0.9;
-    const c = new THREE.Vector3(x, H + 0.02 - drop, -y).addScaledVector(dir, out), w = W * (1 + k * 1.8);
+    const c = new THREE.Vector3(x, hAt(x, y) + 0.02 - drop, -y).addScaledVector(dir, out), w = W * (1 + k * 1.8);
     pos.push(c.x - side.x * w, c.y, c.z - side.z * w, c.x + side.x * w, c.y, c.z + side.z * w); uv.push(0, k, 1, k);
     if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
@@ -235,6 +270,108 @@ function buildClouds() {
   }
 }
 
+/* ---------- หมอกวนรอบใต้เกาะ (ตกแต่ง) ---------- */
+function buildMist() {
+  const tex = cloudTex(), R = rng(321), n = MOBILE ? 10 : 20;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + R() * 0.3, r = 11 + R() * 4;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.5, depthWrite: false, fog: true }));
+    const sc = 7 + R() * 5; s.scale.set(sc, sc * 0.4, 1);
+    s.position.set(Math.cos(a) * r, -2.2 - R() * 2.5, Math.sin(a) * r);
+    scene.add(s);
+    fx.clouds.push({ s, x: s.position.x, v: 0.05 + R() * 0.04, p: R() * 6, r: R() });
+  }
+}
+
+/* ---------- ยอดเขาและน้ำตกจริง (OpenStreetMap) + น้ำตกคลองลาน 3 มิติ ---------- */
+const lmEls = [];
+function childOf(code) {           // กลุ่มลูกของชิ้นอำเภอ ให้ยกขึ้นไปพร้อมกัน ใช้พิกัดโลกเทียบจุดหมุนอำเภอ
+  const D = districts[code], g = new THREE.Group();
+  g.quaternion.copy(D.node.quaternion).invert(); D.node.add(g);
+  return { g, cx: D.d.label[0], cy: D.d.label[1] };
+}
+function buildLandmarks() {
+  const L = META.landmarks; if (!L) return;
+  const host = $('labels'), peaks = L.items.filter((l) => l.kind === 'peak' && l.ele).slice(0, MOBILE ? 4 : 10);
+  peaks.forEach((l, i) => {
+    const el = document.createElement('div'); el.className = 'lbl pk';
+    el.innerHTML = `<i>▲</i> ${l.name} <small>${fmt(l.ele)} ม.</small>`; el.title = `${l.name} สูง ${fmt(l.ele)} ม. (OpenStreetMap ${l.osm})`;
+    host.appendChild(el); lmEls.push({ el, l, minor: i >= 5 });
+  });
+  L.items.filter((l) => l.kind === 'waterfall').forEach((l) => {
+    const el = document.createElement('div'); el.className = 'lbl wf' + (l.main ? ' main' : '');
+    el.innerHTML = `<i>💧</i> ${l.name}`; el.title = `${l.name} (OpenStreetMap ${l.osm})`;
+    host.appendChild(el); lmEls.push({ el, l, minor: !l.main });
+    if (l.main) buildFall(l); else buildDrop(l);
+  });
+}
+// ไล่ทางน้ำลงตามความชันจริง (ทิศที่ผิวต่ำลงเร็วที่สุด)
+function downhill(x, y, n, st) {
+  const pts = [[x, y]];
+  for (let i = 0; i < n; i++) {
+    const gx = hAt(x + 0.05, y) - hAt(x - 0.05, y), gy = hAt(x, y + 0.05) - hAt(x, y - 0.05), g = Math.hypot(gx, gy);
+    if (g < 1e-4) break;
+    x -= (gx / g) * st; y -= (gy / g) * st; pts.push([x, y]);
+  }
+  return pts;
+}
+const fallMat = () => {
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform float t; varying vec2 vUv; void main(){ float s = fract(vUv.y*5.0 - t*1.4 + sin(vUv.x*9.0)*0.2); float st = smoothstep(0.0,0.25,s)*smoothstep(1.0,0.55,s); float edge = 1.0-abs(vUv.x-0.5)*2.0; vec3 c = mix(vec3(0.5,0.78,0.95), vec3(1.0), st*0.8); gl_FragColor = vec4(c, (0.45+0.5*st)*smoothstep(0.0,0.45,edge)); }',
+  });
+  fx.mats.push(m); return m;
+};
+function ribbon(pts3, w0, w1) {
+  const pos = [], uv = [], idx = [], N = pts3.length - 1;
+  pts3.forEach((p, i) => {
+    const q = pts3[Math.min(N, i + 1)], o = pts3[Math.max(0, i - 1)], d = new THREE.Vector3().subVectors(q, o); d.y = 0; d.normalize();
+    const sd = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(w0 + (w1 - w0) * (i / N));
+    pos.push(p.x - sd.x, p.y, p.z - sd.z, p.x + sd.x, p.y, p.z + sd.z); uv.push(0, i / N, 1, i / N);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+function buildFall(l) {
+  // น้ำตกคลองลาน: ไล่ขึ้นเนินจากตำแหน่งจริงหาหน้าผา ม่านน้ำตกลงตามลาด → แอ่งน้ำ → ลำธารไหลลงตามความชันจริง + ละอองน้ำ
+  const { g, cx, cy } = childOf(l.code), loc = (x, y, h) => new THREE.Vector3(x - cx, h, -(y - cy));
+  const up = [[l.x, l.y]];
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = up[up.length - 1], gx = hAt(x + 0.05, y) - hAt(x - 0.05, y), gy = hAt(x, y + 0.05) - hAt(x, y - 0.05), gl = Math.hypot(gx, gy) || 1;
+    up.push([x + (gx / gl) * 0.05, y + (gy / gl) * 0.05]);
+  }
+  const [tx, ty] = up[up.length - 1], topH = Math.max(hAt(tx, ty), hAt(l.x, l.y) + 0.22) + 0.12, botH = hAt(l.x, l.y) + 0.03;
+  const drop = [], NV = 16;
+  for (let i = 0; i <= NV; i++) {
+    const k = i / NV, x = tx + (l.x - tx) * Math.sqrt(k), y = ty + (l.y - ty) * Math.sqrt(k);
+    drop.push(loc(x, y, Math.max(hAt(x, y) + 0.05, topH - (topH - botH) * k * k)));
+  }
+  const m = fallMat();
+  const curtain = new THREE.Mesh(ribbon(drop, 0.1, 0.17), m); curtain.renderOrder = 3; g.add(curtain);
+  const path = downhill(l.x, l.y, 40, 0.05);
+  const stream = new THREE.Mesh(ribbon(path.map(([x, y]) => loc(x, y, hAt(x, y) + 0.03)), 0.06, 0.035), m); stream.renderOrder = 3; g.add(stream);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), new THREE.MeshStandardMaterial({ color: 0x5fb6d9, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.copy(loc(l.x, l.y, botH - 0.015)); pool.renderOrder = 2; g.add(pool);
+  const N = MOBILE ? 50 : 110, pos = new Float32Array(N * 3), R = rng(77), base = drop[NV];
+  for (let i = 0; i < N; i++) pos.set([R() - 0.5, R(), R() - 0.5], i * 3);
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pm = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: base } },
+    vertexShader: 'uniform float t; uniform vec3 c; varying float vA; void main(){ float k = fract(position.y + t*0.5); vec3 p = c + vec3(position.x*0.45*k, k*0.35, position.z*0.45*k); vA = 1.0-k; vec4 mv = modelViewMatrix*vec4(p,1.0); gl_PointSize = 55.0/ -mv.z; gl_Position = projectionMatrix*mv; }',
+    fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord-0.5); if (d>0.5) discard; gl_FragColor = vec4(1.0,1.0,1.0, vA*(0.5-d)*1.3); }',
+  });
+  fx.mats.push(pm); g.add(new THREE.Points(pg, pm));
+}
+function buildDrop(l) {
+  // น้ำตกอื่น: ลำน้ำสั้นไหลลงตามความชันจริง
+  const { g, cx, cy } = childOf(l.code), path = downhill(l.x, l.y, 12, 0.04);
+  if (path.length < 3) return;
+  const m = new THREE.Mesh(ribbon(path.map(([x, y]) => new THREE.Vector3(x - cx, hAt(x, y) + 0.03, -(y - cy))), 0.035, 0.02), fallMat());
+  m.renderOrder = 3; g.add(m);
+}
+
 /* ---------- แม่น้ำปิง: ริบบอนไหลตามแนว OSM ---------- */
 function buildRiver() {
   if (!META.river) return;
@@ -246,7 +383,7 @@ function buildRiver() {
   });
   river = new THREE.Group(); river.name = 'PingRiver';
   META.river.lines.forEach((line) => {
-    const pts = line.map(([x, y]) => P3(x, y, H + 0.02));
+    const pts = line.map(([x, y]) => P3(x, y, hAt(x, y) + 0.025));
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
     const N = Math.max(60, pts.length * 3), pos = [], uv = [], idx = [];
     let len = 0, prev = null;
@@ -300,14 +437,17 @@ function buildPlants(casScene) {
     if (!max) return;
     const ring = d.ring, xs = ring.map((p) => p[0]), yv = ring.map((p) => p[1]);
     const area = Math.abs(ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
-    const step = Math.sqrt(area / (max * 1.15)), R = rng(6200 + k * 97), pts = [];
-    for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let y = Math.min(...yv); y < Math.max(...yv); y += step) {
-      const p = [x + (R() - 0.5) * step * 0.9, y + (R() - 0.5) * step * 0.9];
-      if (inside(p, ring) && edgeDist(p, ring) > 0.09) pts.push(p);
+    let step = Math.sqrt(area / (max * 1.15)), R = rng(6200 + k * 97), pts = [];
+    for (let tries = 0; tries < 6 && pts.length < max; tries++, step *= 0.8) {   // ที่ราบน้อย (อำเภอภูเขา) → ถี่ขึ้นจนพอ
+      pts = [];
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let y = Math.min(...yv); y < Math.max(...yv); y += step) {
+        const p = [x + (R() - 0.5) * step * 0.9, y + (R() - 0.5) * step * 0.9];
+        if (inside(p, ring) && edgeDist(p, ring) > 0.09 && elevAt(p[0], p[1]) < CROP_MAX_ELEV && slopeAt(p[0], p[1]) < CROP_MAX_SLOPE) pts.push(p);
+      }
     }
     for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
     const use = pts.slice(0, max), [cx, cy] = d.label;
-    const inst = use.map((p) => ({ x: p[0] - cx, z: -(p[1] - cy), r: R() * Math.PI * 2, s: 0.26 + R() * 0.1, g: 0, tg: 0, delay: R() * 0.5 }));
+    const inst = use.map((p) => ({ x: p[0] - cx, y: hAt(p[0], p[1]), z: -(p[1] - cy), r: R() * Math.PI * 2, s: 0.26 + R() * 0.1, g: 0, tg: 0, delay: R() * 0.5 }));
     const meshes = parts.map(({ g, m }) => {
       const im = new THREE.InstancedMesh(g, m, Math.max(1, inst.length));
       im.castShadow = true; im.receiveShadow = false; im.count = inst.length; im.frustumCulled = false;
@@ -333,7 +473,7 @@ function updatePlants(dt) {
     P.dirty = false;
     P.inst.forEach((it, i) => {
       const s = it.s * Math.max(0.0001, it.g);
-      _p.set(it.x, H - 0.01, it.z); _q.setFromAxisAngle(UP, it.r + (1 - it.g) * 1.5); _s.set(s, s, s);
+      _p.set(it.x, it.y - 0.01, it.z); _q.setFromAxisAngle(UP, it.r + (1 - it.g) * 1.5); _s.set(s, s, s);
       _m.compose(_p, _q, _s);
       P.meshes.forEach((im) => im.setMatrixAt(i, _m));
     });
@@ -386,9 +526,17 @@ const _v = new THREE.Vector3();
 function placeLabels() {
   META.districts.forEach((d) => {
     const D = districts[d.code], el = labelEls[d.code];
-    _v.copy(P3(d.label[0], d.label[1], H + 0.45 + D.y)).project(camera);
+    _v.copy(P3(d.label[0], d.label[1], hAt(d.label[0], d.label[1]) + 0.45 + D.y)).project(camera);
     const hide = _v.z > 1 || (MOBILE && !state.sel && (d.area_sqkm || 0) < 330 && camera.position.length() > 38);
     el.classList.toggle('hide', hide);
+    el.style.left = ((_v.x + 1) / 2) * innerWidth + 'px';
+    el.style.top = ((1 - _v.y) / 2) * innerHeight + 'px';
+  });
+  const far = camera.position.distanceTo(controls.target);
+  lmEls.forEach(({ el, l, minor }) => {
+    const D = districts[l.code];
+    _v.copy(P3(l.x, l.y, hAt(l.x, l.y) + (l.kind === 'peak' ? 0.22 : 0.12) + (D ? D.y : 0))).project(camera);
+    el.classList.toggle('hide', _v.z > 1 || (minor && far > (MOBILE ? 30 : 38)));
     el.style.left = ((_v.x + 1) / 2) * innerWidth + 'px';
     el.style.top = ((1 - _v.y) / 2) * innerHeight + 'px';
   });
@@ -464,7 +612,7 @@ function renderInfo() {
     ]) + delta;
   }
   $('kv').innerHTML = h;
-  $('legend').innerHTML = `🌿 1 ต้น = พื้นที่เก็บเกี่ยวจริง ${fmt(RAI_PER_PLANT)} ไร่ (รายอำเภอ) · 🎨 ฟ้า/ภูเขา/ผืนดินเขียวสด = ผลผลิตต่อไร่สูง เหลืองแห้ง = ต่ำ เทียบ ${ys.length} ฤดู (${fmt(Y0)}–${fmt(Y1)} กก./ไร่) · 🌊 แม่น้ำปิงไหลตกเป็นน้ำตกที่ขอบเกาะ · 🗺️ แผนที่ด้านล่าง = ประเทศไทย จุดเรืองแสง = ตำแหน่งจริงของจังหวัด (เกาะขยายใหญ่กว่าจริง 3 เท่า) · แตะอำเภอเพื่อยกขึ้นดูตัวเลข`;
+  $('legend').innerHTML = `🌿 1 ต้น = พื้นที่เก็บเกี่ยวจริง ${fmt(RAI_PER_PLANT)} ไร่ (รายอำเภอ) · 🎨 ฟ้า/ภูเขา/ผืนดินเขียวสด = ผลผลิตต่อไร่สูง เหลืองแห้ง = ต่ำ เทียบ ${ys.length} ฤดู (${fmt(Y0)}–${fmt(Y1)} กก./ไร่) · ⛰️ ผิวเกาะสูงต่ำตามภูมิประเทศจริง (ขยายความสูง 7 เท่า) ป่าเขาฝั่งตะวันตก ต้นมันขึ้นเฉพาะที่ราบ/เนินต่ำกว่า ~350 ม. · ▲ ยอดเขา 💧 น้ำตก ตำแหน่งจริง · 🌊 แม่น้ำปิงไหลตกเป็นน้ำตกที่ขอบเกาะ · 🗺️ แผนที่ด้านล่าง = ประเทศไทย จุดเรืองแสง = ตำแหน่งจริงของจังหวัด (เกาะขยายใหญ่กว่าจริง 3 เท่า) · แตะอำเภอเพื่อยกขึ้นดูตัวเลข`;
 }
 
 /* ---------- สันเขาผลผลิต (SVG) ---------- */
@@ -577,11 +725,15 @@ function start2d(why) {
 
 /* ======================= เริ่ม ======================= */
 async function main() {
-  $('src').textContent = `ที่มา: ผลผลิต/พื้นที่ทั้งจังหวัด ${OFF.province_source} · รายอำเภอ ${ST.source} และ ${OFF.districts_source} (ฤดู 2567/68) · แนวแม่น้ำปิง © OpenStreetMap contributors (ODbL) · แผนที่ประเทศไทย Natural Earth (สาธารณสมบัติ) · โมเดล 3 มิติปั้นด้วย Blender · หน้านี้แสดงเฉพาะสถิติที่เกิดขึ้นแล้ว ไม่มีค่าคาดการณ์`;
+  $('src').textContent = `ที่มา: ผลผลิต/พื้นที่ทั้งจังหวัด ${OFF.province_source} · รายอำเภอ ${ST.source} และ ${OFF.districts_source} (ฤดู 2567/68) · แนวแม่น้ำปิง © OpenStreetMap contributors (ODbL) · ยอดเขา/น้ำตก © OpenStreetMap contributors (ODbL) · ความสูงภูมิประเทศ Terrain Tiles (AWS Open Data; SRTM, ETOPO1 และอื่น ๆ) · แผนที่ประเทศไทย Natural Earth (สาธารณสมบัติ) · โมเดล 3 มิติปั้นด้วย Blender · หน้านี้แสดงเฉพาะสถิติที่เกิดขึ้นแล้ว ไม่มีค่าคาดการณ์`;
   layoutVars(); addEventListener('resize', layoutVars);
   $('src').addEventListener('click', () => { $('src').classList.toggle('open'); layoutVars(); });
   META = await (await fetch('assets/3d/island_meta.json')).json();
   ridgeEvents();
+  $('zIn').addEventListener('click', () => zoomBy(0.75));
+  $('zOut').addEventListener('click', () => zoomBy(1.33));
+  $('zHome').addEventListener('click', () => { select(null); camTo(HOME.pos, HOME.tgt); });
+  $('infoToggle').addEventListener('click', () => { const on = $('info').classList.toggle('min'); $('infoToggle').setAttribute('aria-expanded', String(!on)); $('infoToggle').textContent = on ? '▸' : '▾'; layoutVars(); });
   $('btnStory').addEventListener('click', () => (state.story >= 0 ? stopStory() : showScene(0)));
   $('storyClose').addEventListener('click', stopStory);
   $('storyPrev').addEventListener('click', () => showScene(state.story - 1));

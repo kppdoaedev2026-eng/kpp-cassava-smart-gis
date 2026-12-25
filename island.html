@@ -28,8 +28,9 @@
 </header>
 
 <aside class="card info" id="info" aria-live="polite">
+  <button class="itog" id="infoToggle" type="button" aria-expanded="true" aria-controls="kv" title="ย่อ/ขยายการ์ดข้อมูล">▾</button>
   <div class="kv" id="kv"></div>
-  <p class="legend" id="legend"></p>
+  <details class="leg"><summary>ⓘ ความหมายของภาพ</summary><p class="legend" id="legend"></p></details>
 </aside>
 
 <section class="card story" id="story" hidden aria-live="polite">
@@ -38,6 +39,12 @@
   <p id="storyText"></p>
   <div class="story-nav"><button class="pill ghost" id="storyPrev" type="button">‹ ก่อนหน้า</button><button class="pill" id="storyNext" type="button">ถัดไป ›</button></div>
 </section>
+
+<div class="zoom" role="group" aria-label="ซูมมุมมอง">
+  <button type="button" id="zIn" title="ซูมเข้า" aria-label="ซูมเข้า">＋</button>
+  <button type="button" id="zOut" title="ซูมออก" aria-label="ซูมออก">－</button>
+  <button type="button" id="zHome" title="กลับมุมเริ่มต้น" aria-label="กลับมุมเริ่มต้น">⌂</button>
+</div>
 
 <footer class="ridge-wrap">
   <div class="ridge-h"><b>สันเขาผลผลิต</b> <span>ความสูงสันเขา = ผลผลิตทั้งจังหวัดแต่ละฤดู (สศก.) แกนไม่เริ่มที่ศูนย์ เพื่อให้เห็นขึ้นลง · ลากหรือแตะเพื่อย้อนดู</span></div>

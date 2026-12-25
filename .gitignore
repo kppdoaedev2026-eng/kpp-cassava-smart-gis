@@ -22,3 +22,5 @@ package-lock.json
 # เอกสารวางแผนและคาดการณ์ ใช้ภายใน ห้ามขึ้น GitHub
 _private/
 /CLAUDE.md
+tools/3d/.dem_cache/
+tools/3d/.build/

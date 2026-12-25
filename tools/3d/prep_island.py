@@ -6,8 +6,8 @@
 รัน: python tools/3d/prep_island.py
 """
 import io, json, math, os, re
-from shapely.geometry import Polygon, LineString, MultiLineString, mapping
-from shapely.ops import unary_union, linemerge
+from shapely.geometry import Polygon, LineString, MultiLineString, MultiPoint, Point, mapping
+from shapely.ops import unary_union, linemerge, triangulate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCALE_KM = 5.0          # 1 หน่วยใน 3 มิติ = 5 กม.
@@ -95,6 +95,98 @@ if os.path.exists(ne):
     mapd = {'source': d['source'], 'scale_km': MAP_KM, 'countries': countries,
             'kpp': ring(Polygon([(x * mk, y * mk) for x, y in prov.exterior.coords]).simplify(0.01))}
 
+# ---------- ภูมิประเทศจริง (DEM จาก tools/3d/fetch_dem.py) ----------
+H = 0.42                 # ความสูงแท่งอำเภอ (ตรงกับ build_island.py และ island.js)
+EXAG = 7.0               # ขยายความสูง 7 เท่าให้เห็นภูเขา (ระบุบนหน้าเว็บ)
+terrain, tmesh = None, None
+demf = os.path.join(ROOT, 'tools', '3d', 'kpp_dem.json')
+if os.path.exists(demf):
+    D = json.load(io.open(demf, encoding='utf-8'))
+    G, (dl0, db0, _, _), st = D['rows_south_to_north'], D['bbox'], D['step']
+
+    def elev(lon, lat):
+        fx, fy = (lon - dl0) / st, (lat - db0) / st
+        i, j = max(0, min(D['nx'] - 2, int(fx))), max(0, min(D['ny'] - 2, int(fy)))
+        u, v = fx - i, fy - j
+        e = (G[j][i] * (1 - u) + G[j][i + 1] * u) * (1 - v) + (G[j + 1][i] * (1 - u) + G[j + 1][i + 1] * u) * v
+        return e
+
+    def elev_xy(x, y):
+        return elev(x / kx + lon0, y / ky + lat0)
+    # ระดับฐาน = ความสูงต่ำสุดในจังหวัด (ตัวอย่างทุกช่อง) ให้ที่ราบอยู่ที่ระดับ H
+    bx0, by0, bx1, by1 = prov.bounds
+    samp = [elev_xy(bx0 + (bx1 - bx0) * i / 80, by0 + (by1 - by0) * j / 80) for i in range(81) for j in range(81)
+            if prov.contains(Point(bx0 + (bx1 - bx0) * i / 80, by0 + (by1 - by0) * j / 80))]
+    E0 = max(0.0, min(samp))
+
+    def zt(x, y):
+        return H + max(0.0, elev_xy(x, y) - E0) / (SCALE_KM * 1000.0) * EXAG
+    # ตารางความสูงให้หน้าเว็บ (วางต้นมัน แม่น้ำ ป้าย) หน่วย = เมตรจริง
+    TS = 0.2
+    gx0, gy0 = math.floor(bx0 - 0.4), math.floor(by0 - 0.4)
+    gnx, gny = int((bx1 + 0.4 - gx0) / TS) + 2, int((by1 + 0.4 - gy0) / TS) + 2
+    terrain = {'source': D['source'] + ' · ขยายความสูง %g เท่า' % EXAG, 'exag': EXAG, 'e0': round(E0), 'H': H, 'x0': gx0, 'y0': gy0, 'step': TS,
+               'nx': gnx, 'ny': gny, 'elev': [round(min(2100, max(0, elev_xy(gx0 + i * TS, gy0 + j * TS)))) for j in range(gny) for i in range(gnx)]}
+    # ผิวบนของแต่ละอำเภอ: จุดขอบถี่ + จุดตารางภายใน → สามเหลี่ยม Delaunay ที่อยู่ในขอบเขต
+    tmesh = {}
+    for d in districts:
+        poly = Polygon(d['ring'])
+        bpts = list(LineString(d['ring'] + [d['ring'][0]]).segmentize(0.11).coords)[:-1]
+        inner = poly.buffer(-0.06)
+        gp = []
+        x0_, y0_, x1_, y1_ = poly.bounds
+        k = 0
+        yy = y0_
+        while yy < y1_:
+            xx = x0_ + (0.1 if k % 2 else 0)
+            while xx < x1_:
+                if inner.contains(Point(xx, yy)):
+                    gp.append((xx, yy))
+                xx += 0.2
+            yy += 0.17
+            k += 1
+        allp = bpts + gp
+        tris = []
+        idx = {(round(x, 6), round(y, 6)): i for i, (x, y) in enumerate(allp)}
+        for t in triangulate(MultiPoint(allp)):
+            c = list(t.exterior.coords)[:3]
+            if poly.buffer(1e-6).contains(t.centroid) and t.area > 1e-7:
+                ii = [idx.get((round(x, 6), round(y, 6))) for x, y in c]
+                if None not in ii:
+                    tris.append(ii)
+        tmesh[d['code']] = {'v': [[round(x, 4), round(y, 4), round(zt(x, y), 4)] for x, y in allp], 't': tris, 'nb': len(bpts)}
+    os.makedirs(os.path.join(ROOT, 'tools', '3d', '.build'), exist_ok=True)
+    json.dump(tmesh, io.open(os.path.join(ROOT, 'tools', '3d', '.build', 'terrain_mesh.json'), 'w', encoding='utf-8'))
+
+# ---------- จุดสำคัญ: ยอดเขาและน้ำตกในจังหวัด (OpenStreetMap) ----------
+landmarks = []
+lmf = os.path.join(ROOT, 'tools', '3d', 'kpp_landmarks_osm.json')
+if os.path.exists(lmf):
+    dpoly = [(d['code'], Polygon(d['ring']).buffer(0.08)) for d in districts]
+    for e in json.load(io.open(lmf, encoding='utf-8'))['elements']:
+        t = e.get('tags', {})
+        kind = 'waterfall' if (t.get('waterway') == 'waterfall' or t.get('natural') == 'waterfall') else 'peak' if t.get('natural') == 'peak' else None
+        if not kind:
+            continue
+        x, y = P(e['lon'], e['lat'])
+        code = next((c for c, g in dpoly if g.contains(Point(x, y))), None)
+        if not code:
+            continue
+        th = t.get('name') if re.search('[\u0e00-\u0e7f]', t.get('name', '')) else None
+        try:
+            ele = int(float(str(t.get('ele', '')).split()[0].replace(',', '')))
+        except (ValueError, IndexError):
+            ele = None
+        # ป้าย: ยอดเขาที่มีชื่อไทย หรือสูง ≥ 1,600 ม. และน้ำตกที่มีชื่อไทย
+        if kind == 'peak' and not (th or (ele and ele >= 1600)):
+            continue
+        if kind == 'waterfall' and not th:
+            continue
+        name = (th or t.get('name:en') or t.get('name')).replace('ขลองลาน', 'คลองลาน')
+        landmarks.append({'kind': kind, 'name': name, 'name_en': t.get('name:en', ''), 'ele': ele, 'code': code,
+                          'x': round(x, 3), 'y': round(y, 3), 'osm': 'node/%d' % e['id'], 'main': 'Khlong Lan Waterfall' in t.get('name:en', '')})
+    landmarks.sort(key=lambda l: (l['kind'], -(l['ele'] or 0)))
+
 out = {
     'note': 'สร้างจาก data/geo.js ด้วย tools/3d/prep_island.py · พิกัดท้องถิ่น x=ตะวันออก y=เหนือ',
     'proj': {'lon0': lon0, 'lat0': lat0, 'kx': kx, 'ky': ky, 'scale_km': SCALE_KM},
@@ -103,8 +195,12 @@ out = {
     'cliff': cliff,
     'river': river,
     'map': mapd,
+    'terrain': terrain,
+    'landmarks': {'source': 'OpenStreetMap contributors (ODbL) · natural=peak, waterway=waterfall', 'items': landmarks},
 }
 io.open(os.path.join(ROOT, 'assets', '3d', 'island_meta.json'), 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False))
 b = prov.bounds
 print('อำเภอ %d · ขนาดเกาะ %.1f × %.1f หน่วย · หน้าผา %d ชั้น · แม่น้ำ %s' % (len(districts), b[2] - b[0], b[3] - b[1], len(cliff),
       ('%d เส้น' % len(river['lines'])) if river else 'ยังไม่มี'))
+if terrain:
+    print('ภูมิประเทศ: ฐาน %d ม. · ยอดสูงสุด %d ม. · ผิวอำเภอ %d สามเหลี่ยม · จุดสำคัญ %d' % (terrain['e0'], max(terrain['elev']), sum(len(v['t']) for v in tmesh.values()), len(landmarks)))

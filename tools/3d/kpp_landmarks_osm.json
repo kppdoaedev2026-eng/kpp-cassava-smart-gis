@@ -1,0 +1,1250 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-25T09:58:06Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2610433128,
+  "lat": 16.9151923,
+  "lon": 99.6657625,
+  "tags": {
+    "name": "Lum Gure Waterfall",
+    "note": "nothing to see here",
+    "tourism": "yes",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 3266931466,
+  "lat": 16.8662440,
+  "lon": 99.6765839,
+  "tags": {
+    "alt_name:en": "Khao Narai",
+    "name": "ผานารายณ์",
+    "name:en": "Pha Narai",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 3266940492,
+  "lat": 16.8658270,
+  "lon": 99.6690535,
+  "tags": {
+    "alt_name": "เขาพระแม่ย่า",
+    "alt_name:en": "Khao Phra Mea Ya",
+    "ele": "1200",
+    "name": "เขาหลวงสุโขทัย",
+    "name:en": "Khao Luang Sukhothai",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 3752849308,
+  "lat": 16.7734514,
+  "lon": 99.0025022,
+  "tags": {
+    "name": "น้ำตกผาน้อย",
+    "name:en": "Pa Noi Waterfall",
+    "name:th-Latn": "Nam Tok Pha Noi",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 3752849932,
+  "lat": 16.7767945,
+  "lon": 99.0029069,
+  "tags": {
+    "height": "19",
+    "name": "น้ำตกผาเงิบ",
+    "name:en": "Pha Ngoep Waterfall",
+    "name:th-Latn": "Nam Tok Pha Ngoep",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 3752849938,
+  "lat": 16.7758097,
+  "lon": 99.0029176,
+  "tags": {
+    "height": "30",
+    "name": "น้ำตกผาผึ้ง",
+    "name:en": "Pha Phueng Waterfall",
+    "name:th-Latn": "Nam Tok Pha Phueng",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 3752858162,
+  "lat": 16.7771848,
+  "lon": 99.0031648,
+  "tags": {
+    "height": "4",
+    "name": "น้ำตกลานสาง",
+    "name:en": "Lan Sang Waterfall",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 5160102821,
+  "lat": 16.8297861,
+  "lon": 99.6371980,
+  "tags": {
+    "addr:district": "Khiri Mat",
+    "addr:postcode": "64160",
+    "addr:province": "Sukhothai",
+    "addr:subdistrict": "Ban Namphu",
+    "description:en": "The water turns into a rainbow as the sun shines onto it, hence, the name Sai Rung in Thai. This phenomenon is visible during 11.00 a.m. – 4.00 p.m.",
+    "intermittent": "yes",
+    "name": "น้ำตกสายรุ้ง",
+    "name:en": "Sai Rung Waterfall",
+    "name:th-Latn": "Nam Tok Sai Rung",
+    "tourism": "attraction",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 5414408821,
+  "lat": 16.1297146,
+  "lon": 99.2746892,
+  "tags": {
+    "height": "100",
+    "intermittent": "no",
+    "name": "น้ำตกขลองลาน",
+    "name:de": "Khlong Lan Wasserfall",
+    "name:en": "Khlong Lan Waterfall",
+    "name:th-Latn": "Nam Tok Khlong Lan",
+    "waterway": "waterfall",
+    "website": "https://www.world-of-waterfalls.com/asia-khlong-lan-waterfall.html",
+    "width": "40"
+  }
+},
+{
+  "type": "node",
+  "id": 5647749146,
+  "lat": 16.8701852,
+  "lon": 99.6631853,
+  "tags": {
+    "ele": "1244",
+    "name": "ยอดภูกา",
+    "name:en": "Khao Phu Ka - Sunset Viewpoint",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 6401676477,
+  "lat": 15.9470315,
+  "lon": 99.8753459,
+  "tags": {
+    "ele": "288",
+    "name": "เขาหน่อ",
+    "name:en": "Khao No",
+    "name:th": "เขาหน่อ",
+    "natural": "peak",
+    "tourism": "yes",
+    "wikidata": "Q31351582"
+  }
+},
+{
+  "type": "node",
+  "id": 6427992444,
+  "lat": 16.1324297,
+  "lon": 99.2849359,
+  "tags": {
+    "ele": "390",
+    "name": "Kio Nguang Chang",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123892,
+  "lat": 15.9552791,
+  "lon": 99.8732757,
+  "tags": {
+    "ele": "110",
+    "natural": "peak",
+    "source:position": "OpenTopoMap"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123893,
+  "lat": 15.9569657,
+  "lon": 99.8726696,
+  "tags": {
+    "ele": "110",
+    "natural": "peak",
+    "source:position": "OpenTopoMap"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123940,
+  "lat": 15.9292514,
+  "lon": 99.8794663,
+  "tags": {
+    "ele": "170",
+    "natural": "peak",
+    "source:position": "USGS Topo"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123941,
+  "lat": 15.9387401,
+  "lon": 99.8778141,
+  "tags": {
+    "ele": "180",
+    "natural": "peak",
+    "source:position": "USGS Topo"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123942,
+  "lat": 15.9339403,
+  "lon": 99.8783934,
+  "tags": {
+    "ele": "220",
+    "natural": "peak",
+    "source:position": "USGS Topo"
+  }
+},
+{
+  "type": "node",
+  "id": 7750123943,
+  "lat": 15.9365195,
+  "lon": 99.8780018,
+  "tags": {
+    "ele": "220",
+    "natural": "peak",
+    "source:position": "USGS Topo"
+  }
+},
+{
+  "type": "node",
+  "id": 11212240067,
+  "lat": 16.3308390,
+  "lon": 99.1034710,
+  "tags": {
+    "name": "น้ำตกเต่าดำ",
+    "name:en": "Tao Dam Waterfall",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 11243531703,
+  "lat": 16.1931420,
+  "lon": 99.2602845,
+  "tags": {
+    "name": "น้ำตกคลองน้ำไหล",
+    "name:en": "Nam Tok Khlong Nam Lai",
+    "natural": "cliff",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 11335324718,
+  "lat": 16.0405547,
+  "lon": 99.2328484,
+  "tags": {
+    "name": "น้ำตกวงก์สวรรค์",
+    "name:en": "Wong Sawan Waterfall",
+    "name:th-Latn": "Nam Tok Wong Sawan",
+    "tourism": "yes",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 11368021556,
+  "lat": 16.5029714,
+  "lon": 99.1587180,
+  "tags": {
+    "name": "น้ำตกคลองวังเจ้า",
+    "name:en": "Nam Tok Khlong Wang Chao",
+    "waterway": "waterfall",
+    "website": "https://tatmediaassets.com/map/3218426"
+  }
+},
+{
+  "type": "node",
+  "id": 11425658728,
+  "lat": 16.7806100,
+  "lon": 99.0162630,
+  "tags": {
+    "height": "5",
+    "name": "น้ำตกลานเลี้ยงม้า",
+    "name:en": "Lan Liang Ma Waterfall",
+    "waterway": "waterfall",
+    "width": "6"
+  }
+},
+{
+  "type": "node",
+  "id": 11425658733,
+  "lat": 16.7819595,
+  "lon": 99.0169139,
+  "tags": {
+    "height": "40",
+    "name": "น้ำตกผาลาด",
+    "name:en": "Pha Lat Waterfall",
+    "waterway": "waterfall",
+    "width": "25"
+  }
+},
+{
+  "type": "node",
+  "id": 11449643713,
+  "lat": 16.3727419,
+  "lon": 99.2029225,
+  "tags": {
+    "name": "น้ำตกวุ้งกะสัง",
+    "name:en": "Nam Tok Wung Kasang",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 13200066638,
+  "lat": 16.0954831,
+  "lon": 99.5102259,
+  "tags": {
+    "name": "เขาชุมแสง",
+    "name:en": "Khao Chum Saeng",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749602,
+  "lat": 16.3717417,
+  "lon": 99.0413854,
+  "tags": {
+    "ele": "1808",
+    "name": "เขาเย็น",
+    "name:en": "Khao Yen",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749603,
+  "lat": 15.9244779,
+  "lon": 99.0957152,
+  "tags": {
+    "alt_name": "หินเรือใบ",
+    "alt_name:th-Latn": "Hin Ruea Bai",
+    "ele": "1951",
+    "name": "เขาโมโกจู",
+    "name:de": "Mokochu Peak",
+    "name:th-Latn": "Khao Mokochu",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749604,
+  "lat": 16.0607282,
+  "lon": 99.1147291,
+  "tags": {
+    "ele": "1664",
+    "name": "เขาขุนน้ำเย็น",
+    "name:en": "Khao Khun Nam Yen",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749605,
+  "lat": 15.9733778,
+  "lon": 99.0863504,
+  "tags": {
+    "ele": "1637",
+    "is_in:province": "Kamphaeng Phet",
+    "name": "เขาดิน",
+    "name:en": "Khao Din",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749606,
+  "lat": 16.2953072,
+  "lon": 99.0654390,
+  "tags": {
+    "ele": "1613",
+    "name": "เขาขนุน",
+    "name:en": "Khao Khanun",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749607,
+  "lat": 16.1650897,
+  "lon": 99.1032747,
+  "tags": {
+    "ele": "1332",
+    "name:en": "Khao Kha Khaeng",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749608,
+  "lat": 16.0917885,
+  "lon": 99.1548847,
+  "tags": {
+    "ele": "1252",
+    "name:en": "Khao Khun Lan",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749609,
+  "lat": 16.1244156,
+  "lon": 99.1137421,
+  "tags": {
+    "ele": "1234",
+    "name:en": "Khao Khun Khlong Suan Mak",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749610,
+  "lat": 16.3801176,
+  "lon": 99.1277381,
+  "tags": {
+    "ele": "1187",
+    "name:en": "Khao Pang Ma-o",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749611,
+  "lat": 15.9961698,
+  "lon": 99.1372454,
+  "tags": {
+    "ele": "1147",
+    "name:en": "Khao Prap Ling",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749612,
+  "lat": 16.5694358,
+  "lon": 99.3207012,
+  "tags": {
+    "ele": "873",
+    "name": "เขาสน",
+    "name:en": "Khao Son",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749613,
+  "lat": 16.8252248,
+  "lon": 99.5304844,
+  "tags": {
+    "ele": "578",
+    "name:en": "Khao Khiao",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749614,
+  "lat": 15.9656357,
+  "lon": 99.2501701,
+  "tags": {
+    "ele": "888",
+    "name:en": "Khao Khun Pa Soi",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749615,
+  "lat": 16.4043570,
+  "lon": 99.4091055,
+  "tags": {
+    "ele": "487",
+    "name": "เขาลับงา",
+    "name:en": "Khao Lap Nga",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749616,
+  "lat": 15.9846529,
+  "lon": 99.4289708,
+  "tags": {
+    "ele": "528",
+    "name": "เขาขาด",
+    "name:en": "Khao Khat",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749617,
+  "lat": 16.0184640,
+  "lon": 99.3233081,
+  "tags": {
+    "ele": "550",
+    "name:en": "Khao Huai Wua",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749618,
+  "lat": 16.0217526,
+  "lon": 99.4128865,
+  "tags": {
+    "ele": "435",
+    "name:en": "Khao Song Ta Lae",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749619,
+  "lat": 16.1172856,
+  "lon": 99.3839360,
+  "tags": {
+    "ele": "223",
+    "name:en": "Phu Khao Thung Na Khwan",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749620,
+  "lat": 16.0755538,
+  "lon": 99.3290012,
+  "tags": {
+    "ele": "356",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749621,
+  "lat": 16.1039331,
+  "lon": 99.3080212,
+  "tags": {
+    "ele": "345",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749622,
+  "lat": 16.1001519,
+  "lon": 99.3161192,
+  "tags": {
+    "ele": "339",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749623,
+  "lat": 16.1003794,
+  "lon": 99.2771254,
+  "tags": {
+    "ele": "762",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749624,
+  "lat": 16.1144770,
+  "lon": 99.2782105,
+  "tags": {
+    "ele": "738",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749625,
+  "lat": 16.1409032,
+  "lon": 99.2813532,
+  "tags": {
+    "ele": "623",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749626,
+  "lat": 16.1583266,
+  "lon": 99.2716313,
+  "tags": {
+    "ele": "440",
+    "name:en": "Khao Nam Tok",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749627,
+  "lat": 16.1554226,
+  "lon": 99.2101991,
+  "tags": {
+    "ele": "1145",
+    "name:en": "Khao Mae Krasa",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749628,
+  "lat": 16.1432261,
+  "lon": 99.2171774,
+  "tags": {
+    "ele": "1072",
+    "name:en": "Khao Khun Mae Lamung",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749629,
+  "lat": 16.0836867,
+  "lon": 99.2356134,
+  "tags": {
+    "ele": "1090",
+    "name:en": "Khao Huai Pong",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200749630,
+  "lat": 16.0887313,
+  "lon": 99.2263505,
+  "tags": {
+    "ele": "1090",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785964,
+  "lat": 16.3698856,
+  "lon": 99.1529180,
+  "tags": {
+    "ele": "1088",
+    "name:en": "Khao Pang Chale",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785965,
+  "lat": 16.4077654,
+  "lon": 99.1502241,
+  "tags": {
+    "ele": "1084",
+    "name:en": "Doi Pang Sung",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785966,
+  "lat": 16.4458493,
+  "lon": 99.1436114,
+  "tags": {
+    "ele": "1064",
+    "name:en": "Khao I-Lokho",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785967,
+  "lat": 16.3133147,
+  "lon": 99.1128406,
+  "tags": {
+    "ele": "1048",
+    "name:en": "Khao Tao Dam",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785968,
+  "lat": 16.2940321,
+  "lon": 99.1048986,
+  "tags": {
+    "ele": "1017",
+    "name:en": "Khao Pha Phueng",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785969,
+  "lat": 16.4582273,
+  "lon": 99.0975897,
+  "tags": {
+    "ele": "971",
+    "name:en": "Khao Wang Chao",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785970,
+  "lat": 16.2771400,
+  "lon": 99.1772042,
+  "tags": {
+    "ele": "945",
+    "name:en": "Khao Taba",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785971,
+  "lat": 16.3631380,
+  "lon": 99.1826768,
+  "tags": {
+    "ele": "787",
+    "name:en": "Doi Luak",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785972,
+  "lat": 16.5333891,
+  "lon": 99.3273728,
+  "tags": {
+    "ele": "750",
+    "name:en": "Khao Kio Yang",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785973,
+  "lat": 16.2874657,
+  "lon": 99.1580882,
+  "tags": {
+    "ele": "735",
+    "name:en": "Khao Tat Rup Khai",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785974,
+  "lat": 15.9822180,
+  "lon": 99.2586132,
+  "tags": {
+    "ele": "734",
+    "name:en": "Khao Ai Chu",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785975,
+  "lat": 16.3203495,
+  "lon": 99.1422360,
+  "tags": {
+    "ele": "649",
+    "name:en": "Khao Pong Yai",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785976,
+  "lat": 16.2997644,
+  "lon": 99.1998939,
+  "tags": {
+    "ele": "621",
+    "name:en": "Khao I-som",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13200785977,
+  "lat": 16.0668427,
+  "lon": 99.2906370,
+  "tags": {
+    "ele": "588",
+    "name:en": "Khao Pang Khao San",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13202696635,
+  "lat": 15.8540040,
+  "lon": 99.0992392,
+  "tags": {
+    "ele": "1761",
+    "name:en": "Khao Ta U Cho",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13202696641,
+  "lat": 15.9171513,
+  "lon": 99.2074335,
+  "tags": {
+    "ele": "670",
+    "name:en": "Khao Luak",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13202696642,
+  "lat": 15.8860664,
+  "lon": 99.4583799,
+  "tags": {
+    "ele": "542",
+    "name:en": "Khao Chon Kan",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13202696645,
+  "lat": 15.8950138,
+  "lon": 99.3206010,
+  "tags": {
+    "ele": "466",
+    "name:en": "Khao Mae Krathu",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13204860765,
+  "lat": 16.5063953,
+  "lon": 99.3488601,
+  "tags": {
+    "ele": "514",
+    "name:en": "Khao Thong Khuang",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13204860766,
+  "lat": 16.1661008,
+  "lon": 99.3770278,
+  "tags": {
+    "ele": "272",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13204860767,
+  "lat": 16.0982804,
+  "lon": 99.3915413,
+  "tags": {
+    "ele": "272",
+    "name:en": "Khao Song Phi Nong",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13204860768,
+  "lat": 16.0477869,
+  "lon": 99.4068070,
+  "tags": {
+    "ele": "374",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13204860769,
+  "lat": 15.9410412,
+  "lon": 99.4429768,
+  "tags": {
+    "ele": "468",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026635,
+  "lat": 16.6767936,
+  "lon": 99.5410644,
+  "tags": {
+    "ele": "151",
+    "name:en": "Khao Talom Fang",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026636,
+  "lat": 16.6648297,
+  "lon": 99.5451106,
+  "tags": {
+    "ele": "189",
+    "name:en": "Khao Dong Ruen",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026637,
+  "lat": 16.6878184,
+  "lon": 99.5289242,
+  "tags": {
+    "ele": "297",
+    "name:en": "Khao Sawang Arom",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026638,
+  "lat": 16.7399257,
+  "lon": 99.5078081,
+  "tags": {
+    "ele": "195",
+    "name:en": "Khao Phra",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026639,
+  "lat": 16.7688172,
+  "lon": 99.3357220,
+  "tags": {
+    "ele": "215",
+    "name:en": "Khao Thon",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026640,
+  "lat": 16.7883753,
+  "lon": 99.2959389,
+  "tags": {
+    "ele": "357",
+    "name:en": "Khao Kha Na",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026641,
+  "lat": 16.7611262,
+  "lon": 99.2844048,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026642,
+  "lat": 16.7656200,
+  "lon": 99.2873749,
+  "tags": {
+    "ele": "213",
+    "name:en": "Khao Nong Bua",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026643,
+  "lat": 16.7804107,
+  "lon": 99.2659191,
+  "tags": {
+    "ele": "221",
+    "name:en": "Khao Check Khut Hin",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026644,
+  "lat": 16.7944016,
+  "lon": 99.2631023,
+  "tags": {
+    "ele": "257",
+    "name:en": "Khao Nam Dip",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026645,
+  "lat": 16.8054109,
+  "lon": 99.2607200,
+  "tags": {
+    "ele": "233",
+    "name:en": "Khao Sak",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026646,
+  "lat": 16.8102543,
+  "lon": 99.2420657,
+  "tags": {
+    "ele": "234",
+    "name:en": "Khao Nong Phak Sap",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026647,
+  "lat": 16.7962592,
+  "lon": 99.2402576,
+  "tags": {
+    "ele": "236",
+    "name:en": "Khao Lot",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026648,
+  "lat": 16.7861063,
+  "lon": 99.2415480,
+  "tags": {
+    "ele": "480",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026649,
+  "lat": 16.7630565,
+  "lon": 99.2313457,
+  "tags": {
+    "ele": "493",
+    "name:en": "Khao Kaeo",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026650,
+  "lat": 16.7454496,
+  "lon": 99.2368665,
+  "tags": {
+    "ele": "360",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026651,
+  "lat": 16.7398923,
+  "lon": 99.2514090,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026652,
+  "lat": 16.7359380,
+  "lon": 99.2723402,
+  "tags": {
+    "ele": "151",
+    "name:en": "Khao Lon",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026653,
+  "lat": 16.7262665,
+  "lon": 99.2852663,
+  "tags": {
+    "ele": "261",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026654,
+  "lat": 16.6794453,
+  "lon": 99.2760874,
+  "tags": {
+    "ele": "184",
+    "name": "เขาวังเจ้า",
+    "name:en": "Khao Wang Chao",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026655,
+  "lat": 16.6610769,
+  "lon": 99.2863676,
+  "tags": {
+    "name:en": "Mo Cha Lueat",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026656,
+  "lat": 16.6496850,
+  "lon": 99.2993334,
+  "tags": {
+    "ele": "232",
+    "name:en": "Khao Sam Hup",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026657,
+  "lat": 16.6192397,
+  "lon": 99.2826323,
+  "tags": {
+    "ele": "295",
+    "name:en": "Khao Ta Pho",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026658,
+  "lat": 16.5795118,
+  "lon": 99.3396876,
+  "tags": {
+    "ele": "323",
+    "name": "เขาสนามเพรียง",
+    "name:en": "Khao Sanam Phriang",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13205026659,
+  "lat": 16.1663823,
+  "lon": 99.2464076,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13340479486,
+  "lat": 16.4982860,
+  "lon": 99.1661482,
+  "tags": {
+    "name": "น้ำตกคลองสมอกล้วย",
+    "name:en": "Nam Tok Khlong Samo Kluai",
+    "waterway": "waterfall"
+  }
+},
+{
+  "type": "node",
+  "id": 13354904094,
+  "lat": 16.8600293,
+  "lon": 99.6717669,
+  "tags": {
+    "ele": "1185",
+    "name": "เขาพระเจดีย์",
+    "name:en": "Khao Phra Chedi",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13526594207,
+  "lat": 16.7813425,
+  "lon": 99.0077853,
+  "tags": {
+    "ele": "512",
+    "name:en": "Khao Noi",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13528785461,
+  "lat": 16.6408529,
+  "lon": 99.1225291,
+  "tags": {
+    "ele": "447",
+    "name": "ผาขาว-ผาแดง",
+    "name:en": "Pha Khao Pha Daeng",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 14220890079,
+  "lat": 16.0646743,
+  "lon": 99.3902035,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 14220890080,
+  "lat": 16.0595245,
+  "lon": 99.3934094,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 14220890081,
+  "lat": 16.0609573,
+  "lon": 99.4022033,
+  "tags": {
+    "natural": "peak"
+  }
+}
+
+  ]
+}

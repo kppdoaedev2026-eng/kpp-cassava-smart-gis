@@ -2,9 +2,10 @@
 """ปั้นเกาะกำแพงเพชร 3 มิติ และต้นมันสำปะหลัง ด้วย Blender แล้วส่งออก GLB (v5 ระยะ 5)
 รัน: blender -b --factory-startup -P tools/3d/build_island.py
 อ่าน assets/3d/island_meta.json (จาก prep_island.py) → assets/3d/island.glb, assets/3d/cassava.glb
-- อำเภอ = แท่งแยกชิ้น ชื่อ D_<รหัส> จุดหมุนอยู่ที่จุดป้ายชื่อ เว็บยกขึ้นได้ทีละอำเภอ (รูปทรงตามขอบเขตจริง)
+- อำเภอ = แท่งแยกชิ้น ชื่อ D_<รหัส> จุดหมุนอยู่ที่จุดป้ายชื่อ เว็บยกขึ้นได้ทีละอำเภอ (รูปทรงตามขอบเขตจริง ผิวบนสูงต่ำตามความสูงจริง DEM ขยาย 7 เท่า สูงกว่า ~330 ม. ใช้วัสดุ Mountain = ป่าเขา)
+- ต้องรัน fetch_dem.py และ prep_island.py ก่อน (ได้ tools/3d/.build/terrain_mesh.json)
 - ฐานเกาะ = หน้าผาหินใต้ขอบจังหวัด ผิวขรุขระจาก noise (ตกแต่ง ไม่แทนข้อมูล)
-- เกาะหินลอยฟ้าเล็กรอบเกาะ (บางก้อนมียอดเขา วัสดุ Mountain) และเถาวัลย์ห้อยใต้เกาะ = ตกแต่ง เว็บเปลี่ยนสียอดเขาตามผลผลิตต่อไร่
+- เสาหินลอยฟ้ารอบเกาะ (ยอดมีเนินเขา ต้นไม้) หินย้อยและรากใต้เกาะ เถาวัลย์มีใบ = ตกแต่ง ไม่แทนข้อมูล
 - ต้นมัน = ลำต้นข้อ ก้านใบสีแดง ใบรูปฝ่ามือ 5 แฉก ทำเป็นโมเดลเดียวให้เว็บวางซ้ำ (instancing)
 """
 import bpy, bmesh, json, math, os, random
@@ -78,29 +79,58 @@ def resample(ring, n):
 
 
 # ---------------- เกาะ ----------------
-def build_districts(m_land, m_side):
+def tube(bm, p0, p1, r0, r1, sides=6):
+    ax = (p1 - p0).normalized()
+    ref = Vector((0, 0, 1)) if abs(ax.z) < 0.95 else Vector((1, 0, 0))
+    u = ax.cross(ref).normalized()
+    v = ax.cross(u).normalized()
+    ra = [bm.verts.new(p0 + (u * math.cos(2 * math.pi * i / sides) + v * math.sin(2 * math.pi * i / sides)) * r0) for i in range(sides)]
+    rb = [bm.verts.new(p1 + (u * math.cos(2 * math.pi * i / sides) + v * math.sin(2 * math.pi * i / sides)) * r1) for i in range(sides)]
+    for i in range(sides):
+        j = (i + 1) % sides
+        bm.faces.new((ra[i], ra[j], rb[j], rb[i]))
+
+
+TM_PATH = os.path.join(ROOT, 'tools', '3d', '.build', 'terrain_mesh.json')
+TM = json.load(open(TM_PATH, encoding='utf-8')) if os.path.exists(TM_PATH) else None
+Z_FOREST = H + (330 - 41) / 5000 * 7      # สูงกว่า ~330 ม. = ป่าเขา (วัสดุ Mountain) ต่ำกว่า = พื้นที่เกษตร (Land)
+
+
+def build_districts(m_land, m_side, m_mtn):
+    """แท่งอำเภอ ผิวบนตามความสูงจริง (DEM ขยาย 7 เท่า) จุดหมุนที่จุดป้ายชื่อ ระดับ 0"""
     for d in IN['districts']:
         cx, cy = d['label']
+        T = TM[d['code']]
         bm = bmesh.new()
-        ring = d['ring']
-        bot = [bm.verts.new((x - cx, y - cy, 0.0)) for x, y in ring]
-        top = [bm.verts.new((x - cx, y - cy, H)) for x, y in ring]
-        n = len(ring)
-        ft = bm.faces.new(top)
-        fb = bm.faces.new(list(reversed(bot)))
-        for i in range(n):
-            j = (i + 1) % n
-            f = bm.faces.new((bot[i], bot[j], top[j], top[i]))
-            f.material_index = 1
-        ft.material_index = 0
-        fb.material_index = 1
-        bm.normal_update()
-        top_edges = [e for e in bm.edges if all(v.co.z > H - 1e-6 for v in e.verts)]
-        bmesh.ops.bevel(bm, geom=top_edges, offset=0.05, segments=3, profile=0.6, affect='EDGES')
-        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method='BEAUTY', ngon_method='EAR_CLIP')
-        ob = obj_from_bm('D_' + d['code'], bm, None, smooth_angle=40)
-        ob.data.materials.append(m_land)
-        ob.data.materials.append(m_side)
+        tv = [bm.verts.new((x - cx, y - cy, z)) for x, y, z in T['v']]
+        nb = T['nb']
+        bv = [bm.verts.new((tv[k].co.x, tv[k].co.y, 0.0)) for k in range(nb)]
+        for a, b, c in T['t']:
+            try:
+                f = bm.faces.new((tv[a], tv[b], tv[c]))
+            except ValueError:
+                continue
+            if f.normal.z < 0:
+                f.normal_flip()
+            zc = (tv[a].co.z + tv[b].co.z + tv[c].co.z) / 3
+            jitter = 0.06 * noise.noise(Vector((tv[a].co.x * 2.1 + cx, tv[a].co.y * 2.1 + cy, 0.5)))
+            f.material_index = 2 if zc + jitter > Z_FOREST else 0
+        ring_ccw = sum((tv[(k + 1) % nb].co.x - tv[k].co.x) * (tv[(k + 1) % nb].co.y + tv[k].co.y) for k in range(nb)) < 0
+        for k in range(nb):
+            k2 = (k + 1) % nb
+            quad = (bv[k], bv[k2], tv[k2], tv[k]) if ring_ccw else (bv[k2], bv[k], tv[k], tv[k2])
+            try:
+                f = bm.faces.new(quad); f.material_index = 1
+            except ValueError:
+                pass
+        try:
+            fb = bm.faces.new(list(reversed(bv)) if ring_ccw else bv); fb.material_index = 1
+            bmesh.ops.triangulate(bm, faces=[fb], ngon_method='EAR_CLIP')
+        except ValueError:
+            pass
+        ob = obj_from_bm('D_' + d['code'], bm, None, smooth_angle=75)
+        for m in (m_land, m_side, m_mtn):
+            ob.data.materials.append(m)
         ob.location = (cx, cy, 0.0)
         ob['code'] = d['code']
         ob['name_th'] = d['name']
@@ -178,78 +208,203 @@ def rock_rings(bm, rings, seed, mat_top=0, mat_side=1):
     return top
 
 
-def build_islets(m_grass, m_rock, m_mtn):
-    """เกาะหินลอยฟ้าเล็ก ๆ รอบเกาะหลัก บางก้อนมียอดเขา (สียอดเขาเปลี่ยนตามผลผลิตต่อไร่บนหน้าเว็บ)"""
-    spots = [(150, 17.5, 2.6, 2.4, True), (118, 21.5, 5.2, 1.9, True), (185, 19.0, 0.8, 3.0, True), (212, 23.0, 3.8, 1.6, True),
-             (70, 20.0, 1.6, 1.4, False), (35, 17.0, 4.6, 1.0, False), (250, 18.5, -1.2, 1.2, False), (330, 19.5, 2.2, 1.6, True),
-             (290, 22.5, 6.0, 1.1, False), (5, 23.0, -0.6, 2.0, True)]
-    for k, (ang, R, z0, size, peak) in enumerate(spots):
+def jag_ring(n, r, k, z, amp=0.3, off=(0, 0)):
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        n1 = noise.noise(Vector((math.cos(t) * 1.7 + k * 3.1, math.sin(t) * 1.7, z * 0.9)))
+        n2 = noise.noise(Vector((math.cos(t) * 5.0 + k, math.sin(t) * 5.0, z * 2.7)))
+        rr = r * (1 + amp * n1 + amp * 0.45 * n2)
+        pts.append((math.cos(t) * rr + off[0], math.sin(t) * rr + off[1]))
+    return pts
+
+
+def tree(bm, base, h, mi_trunk, mi_crown, k):
+    """ต้นไม้เล็กแบบภาพจีน: ลำต้นเอียง + พุ่มหลายก้อน"""
+    lean = Vector((math.sin(k * 2.3) * 0.25, math.cos(k * 1.7) * 0.25, 1)).normalized()
+    top = base + lean * h * 0.55
+    n0 = len(bm.faces)
+    tube(bm, base, top, h * 0.06, h * 0.035, sides=5)
+    for f in list(bm.faces)[n0:]:
+        f.material_index = mi_trunk
+    for c in range(3):
+        cc = top + Vector((math.cos(c * 2.1 + k) * h * 0.18, math.sin(c * 2.1 + k) * h * 0.18, h * (0.08 + 0.1 * c)))
+        r = h * (0.34 - 0.06 * c)
+        res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
+        for v in res['verts']:
+            v.co = Vector((v.co.x, v.co.y, v.co.z * 0.62)) + cc + Vector((0, 0, 0)) * 0
+            v.co += Vector((noise.noise(v.co * 3) * r * 0.25, noise.noise(v.co * 3 + Vector((5, 0, 0))) * r * 0.25, 0))
+        for f in {f for v in res['verts'] for f in v.link_faces}:
+            f.material_index = mi_crown
+
+
+def pillar(name, cx, cy, z0, r, height, k, mats):
+    """เสาหินปูนลอยฟ้า (แบบเกาะเทพเซียน/Avatar): ทรงสูงชะลูด ข้างเป็นชั้นหิน ยอดมีหญ้าและต้นไม้ ใต้เป็นรากหินแหลม"""
+    bm = bmesh.new()
+    N = 28
+    lean = Vector((random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12)))
+    levels = []
+    NL = 16
+    for li in range(NL + 1):
+        f = li / NL
+        z = -height * f if li else 0.0
+        if f < 0.04:
+            sc = 1.0 + 0.04 * f / 0.04
+        elif f < 0.55:
+            sc = 1.02 - 0.18 * (f - 0.04) / 0.51 + 0.05 * noise.noise(Vector((k * 1.3, f * 6, 0.7)))
+        else:
+            sc = 0.84 * (1 - ((f - 0.55) / 0.45) ** 1.4) + 0.06
+        off = (lean.x * -z + 0.12 * r * noise.noise(Vector((k, f * 4, 1.5))), lean.y * -z + 0.12 * r * noise.noise(Vector((k, f * 4, 3.5))))
+        pts = []
+        for i in range(N):
+            t = 2 * math.pi * i / N
+            n1 = noise.noise(Vector((math.cos(t) * 1.4 + k * 3.1, math.sin(t) * 1.4, f * 1.2)))
+            n2 = noise.noise(Vector((math.cos(t) * 6.0 + k, math.sin(t) * 6.0, f * 0.35)))   # สันแนวตั้ง
+            rr = r * sc * (1 + (0.2 * n1 + 0.22 * n2) * (0.45 if li == 0 else 1))
+            pts.append((math.cos(t) * rr + off[0], math.sin(t) * rr + off[1]))
+        levels.append((z, pts))
+    vr = [[bm.verts.new((x, y, z)) for x, y in pts] for z, pts in levels]
+    top = bm.faces.new(vr[0]); top.material_index = 0
+    for li in range(len(vr) - 1):
+        for i in range(N):
+            j = (i + 1) % N
+            f = bm.faces.new((vr[li][i], vr[li][j], vr[li + 1][j], vr[li + 1][i]))
+            f.material_index = 0 if li == 0 else 1
+    tip = bm.verts.new((lean.x * height * 1.05, lean.y * height * 1.05, -height * 1.04))
+    for i in range(N):
+        bm.faces.new((vr[-1][(i + 1) % N], vr[-1][i], tip)).material_index = 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=[top], ngon_method='EAR_CLIP')
+    # ยอด: เนินเขาเล็ก (วัสดุ Mountain เปลี่ยนสีตามผลผลิตต่อไร่) + ต้นไม้
+    if k % 3 != 2:
+        NP, NR, ph = 18, 5, r * random.uniform(0.6, 1.3)
+        grid = []
+        for ir in range(NR + 1):
+            rr = r * 0.7 * (1 - ir / NR) + 0.02
+            row = []
+            for i in range(NP):
+                t = 2 * math.pi * i / NP
+                jag = 1 + 0.25 * noise.noise(Vector((math.cos(t) * 2 + k * 3, math.sin(t) * 2, ir * 0.6)))
+                row.append(bm.verts.new((math.cos(t) * rr * jag + r * 0.15, math.sin(t) * rr * jag, 0.01 + ph * (ir / NR) ** 0.9 * jag)))
+            grid.append(row)
+        for ir in range(NR):
+            for i in range(NP):
+                j = (i + 1) % NP
+                bm.faces.new((grid[ir][i], grid[ir][j], grid[ir + 1][j], grid[ir + 1][i])).material_index = 2
+    for t_ in range(2 + k % 3):
+        a = random.uniform(0, 6.28); rr = r * random.uniform(0.3, 0.75)
+        tree(bm, Vector((math.cos(a) * rr - r * 0.2, math.sin(a) * rr, 0.0)), r * random.uniform(0.55, 0.9), 3, 4, k * 5 + t_)
+    ob = obj_from_bm(name, bm, None, smooth_angle=40)
+    for m in mats:
+        ob.data.materials.append(m)
+    ob.location = (cx, cy, z0)
+    return ob
+
+
+def build_islets(m_grass, m_rock, m_mtn, m_trunk, m_crown):
+    """เสาหินลอยฟ้ารอบเกาะ (ตกแต่ง) — ใกล้ด้านตะวันตกสูงกว่า ให้ต่อเนื่องกับเทือกเขาจริงฝั่งคลองลาน/ปางศิลาทอง"""
+    spots = [(165, 18.5, 3.5, 1.4, 9.0), (140, 21.5, 6.5, 1.0, 7.0), (192, 20.5, 1.5, 1.7, 10.5), (215, 23.0, 5.0, 0.9, 6.5),
+             (120, 25.5, 2.0, 0.75, 5.0), (240, 19.5, 0.0, 1.1, 8.0), (60, 21.0, 3.0, 0.85, 5.5), (30, 18.5, 5.5, 0.65, 4.2),
+             (320, 20.0, 2.2, 1.2, 7.5), (285, 23.5, 7.0, 0.75, 4.6), (350, 24.5, -1.0, 1.3, 8.5), (95, 27.0, 8.0, 0.55, 3.6),
+             (260, 27.5, 3.8, 0.65, 4.0)]
+    for k, (ang, R, z0, r, h) in enumerate(spots):
         a = math.radians(ang)
-        cx, cy = math.cos(a) * R, math.sin(a) * R
-        N = 26
+        pillar('Islet_%d' % k, math.cos(a) * R, math.sin(a) * R, z0, r, h, k, (m_grass, m_rock, m_mtn, m_trunk, m_crown))
+
+
+def build_underside(m_rock, m_root):
+    """ใต้เกาะ: หินย้อยห้อยหลายก้อนไม่เท่ากัน + รากไม้ห้อย (ตกแต่ง)"""
+    prov = IN['province']
+    xs, ys = [p[0] for p in prov], [p[1] for p in prov]
+
+    def inside(x, y, ring):
+        c = False
+        for i in range(len(ring)):
+            x1, y1 = ring[i - 1]; x2, y2 = ring[i]
+            if (y2 > y) != (y1 > y) and x < (x1 - x2) * (y - y2) / (y1 - y2) + x2:
+                c = not c
+        return c
+    bm = bmesh.new()
+    deep = IN['cliff'][2]['ring']     # ชั้นลึก ~1.3 ใต้ผิว
+    n_ok, tries = 0, 0
+    while n_ok < 26 and tries < 600:
+        tries += 1
+        x, y = random.uniform(min(xs), max(xs)), random.uniform(min(ys), max(ys))
+        if not inside(x, y, deep):
+            continue
+        n_ok += 1
+        L = random.uniform(1.5, 5.5) * (1.4 if n_ok < 6 else 1)
+        r = random.uniform(0.5, 1.4)
         rings = []
-        lean = Vector((random.uniform(-0.25, 0.25), random.uniform(-0.25, 0.25)))
-        for li, (zl, sc) in enumerate([(0.0, 1.0), (-0.25 * size, 0.97), (-0.6 * size, 0.85), (-1.0 * size, 0.66), (-1.45 * size, 0.5), (-1.9 * size, 0.33), (-2.4 * size, 0.16)]):
-            pts = []
-            off = lean * (li * size * 0.35)
-            for i in range(N):
-                t = 2 * math.pi * i / N
-                n1 = noise.noise(Vector((math.cos(t) * 1.6 + k * 5, math.sin(t) * 1.6, zl * 1.1)))
-                n2 = noise.noise(Vector((math.cos(t) * 4.5 + k, math.sin(t) * 4.5, zl * 3.0)))
-                r = size * sc * (1 + (0.35 * n1 + 0.15 * n2) * (1 if li else 0.4))
-                pts.append((math.cos(t) * r + off.x, math.sin(t) * r + off.y))
-            rings.append((zl + (0.12 * size * noise.noise(Vector((k, li, 0.3))) if li else 0), pts))
-        bm = bmesh.new()
-        top = rock_rings(bm, rings, k)
-        bmesh.ops.triangulate(bm, faces=[top], ngon_method='EAR_CLIP')
-        if peak:
-            # ยอดเขา: กรวยขรุขระบนเกาะ
-            NP, NR, ph = 20, 6, size * (1.1 + 0.5 * random.random())
-            grid = []
-            for ir in range(NR + 1):
-                rr = size * 0.82 * (1 - ir / NR)
-                row = []
-                for i in range(NP):
-                    t = 2 * math.pi * i / NP
-                    jag = 1 + 0.25 * noise.noise(Vector((math.cos(t) * 2 + k * 3, math.sin(t) * 2, ir * 0.5)))
-                    h = ph * (ir / NR) ** 0.85 * jag
-                    row.append(bm.verts.new((math.cos(t) * rr * jag, math.sin(t) * rr * jag, 0.02 + h)))
-                grid.append(row)
-            for ir in range(NR):
-                for i in range(NP):
-                    j = (i + 1) % NP
-                    f = bm.faces.new((grid[ir][i], grid[ir][j], grid[ir + 1][j], grid[ir + 1][i])); f.material_index = 2
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        ob = obj_from_bm('Islet_%d' % k, bm, None, smooth_angle=50)
-        for m in (m_grass, m_rock, m_mtn):
-            ob.data.materials.append(m)
-        ob.location = (cx, cy, z0)
+        for li, f in enumerate((0.0, 0.2, 0.45, 0.7, 0.88)):
+            rings.append((-1.0 - f * L, jag_ring(12, r * (1 - f * 0.92), n_ok * 3 + li, f * 4, 0.3, (x + f * 0.3, y))))
+        vr = [[bm.verts.new((px, py, z)) for px, py in pts] for z, pts in rings]
+        for a_, b_ in zip(vr, vr[1:]):
+            for i in range(12):
+                j = (i + 1) % 12
+                bm.faces.new((a_[i], a_[j], b_[j], b_[i])).material_index = 0
+        tip = bm.verts.new((x + 0.35, y, -1.0 - L * 1.05))
+        for i in range(12):
+            bm.faces.new((vr[-1][(i + 1) % 12], vr[-1][i], tip)).material_index = 0
+    # รากไม้ห้อยจากขอบหน้าผาชั้นบน
+    ring = resample(IN['cliff'][1]['ring'], 180)
+    for k in range(0, 180, 2):
+        if random.random() < 0.45:
+            continue
+        p = ring[k]
+        out = p.normalized() if p.length else Vector((1, 0))
+        base = Vector((p.x - out.x * 0.15, p.y - out.y * 0.15, -0.3))
+        L = random.uniform(1.0, 3.2)
+        pts = [base]
+        for s_ in range(1, 6):
+            t = s_ / 5
+            pts.append(base + Vector((out.x, out.y, 0)) * (0.25 * math.sin(t * 2.5)) + Vector((noise.noise(Vector((k, s_, 0.3))) * 0.2, noise.noise(Vector((k, s_, 5.3))) * 0.2, -L * t)))
+        for s_ in range(5):
+            n0 = len(bm.faces)
+            tube(bm, pts[s_], pts[s_ + 1], 0.06 * (1 - s_ / 5) + 0.012, 0.06 * (1 - (s_ + 1) / 5) + 0.008, sides=4)
+            for f in list(bm.faces)[n0:]:
+                f.material_index = 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = obj_from_bm('Underside', bm, None, smooth_angle=45)
+    ob.data.materials.append(m_rock)
+    ob.data.materials.append(m_root)
 
 
-def build_vines(m_vine):
-    """เถาวัลย์ห้อยจากขอบหน้าผาใต้เกาะ (ตกแต่ง)"""
-    ring = resample(IN['cliff'][1]['ring'], 260)
+def build_vines(m_vine, m_leafv):
+    """เถาวัลย์มีใบ ห้อยจากขอบหน้าผาใต้เกาะ (ตกแต่ง)"""
+    ring = resample(IN['cliff'][1]['ring'], 300)
     z = IN['cliff'][1]['z']
     bm = bmesh.new()
-    for k in range(0, 260, 3):
+    for k in range(0, 300, 3):
         if random.random() < 0.35:
             continue
         p = ring[k]
         out = p.normalized() if p.length else Vector((1, 0))
-        L = 0.8 + random.random() * 2.6
+        L = 0.8 + random.random() * 3.2
         seg = 7
-        for rot in (0, 1):                       # สองแผ่นไขว้ให้ดูมีปริมาตร
-            side = Vector((-out.y, out.x, 0)) if rot == 0 else Vector((out.x, out.y, 0))
-            rows = []
-            for s_ in range(seg + 1):
-                t = s_ / seg
-                w = 0.05 * (1 - t) + 0.012
-                c = Vector((p.x, p.y, z - 0.05)) + Vector((out.x, out.y, 0)) * (0.12 * math.sin(t * 2.2)) - Vector((0, 0, L * t))
-                rows.append((bm.verts.new(c - side * w), bm.verts.new(c + side * w)))
-            for s_ in range(seg):
-                a, b = rows[s_], rows[s_ + 1]
-                bm.faces.new((a[0], a[1], b[1], b[0]))
-    obj_from_bm('Vines', bm, m_vine, smooth_angle=80)
+        pts = [Vector((p.x, p.y, z - 0.05)) + Vector((out.x, out.y, 0)) * (0.15 * math.sin(s_ / seg * 2.2)) - Vector((0, 0, L * s_ / seg)) for s_ in range(seg + 1)]
+        for s_ in range(seg):
+            n0 = len(bm.faces)
+            tube(bm, pts[s_], pts[s_ + 1], 0.022, 0.018, sides=3)
+            for f in list(bm.faces)[n0:]:
+                f.material_index = 0
+        for s_ in range(1, seg + 1):
+            for side in (-1, 1):
+                if random.random() < 0.35:
+                    continue
+                c = pts[s_]
+                a = random.uniform(0, 6.28)
+                dv = Vector((math.cos(a), math.sin(a), -0.35)).normalized()
+                w = Vector((-dv.y, dv.x, 0)).normalized() * 0.06
+                q = [c, c + dv * 0.09 + w, c + dv * 0.2, c + dv * 0.09 - w]
+                f = bm.faces.new([bm.verts.new(v) for v in q]); f.material_index = 1
+    obj_from_bm('Vines', bm, None, smooth_angle=80)
+    o = bpy.data.objects['Vines']
+    o.data.materials.append(m_vine)
+    o.data.materials.append(m_leafv)
+
+
+DRACO = True
 
 
 def export(path, names):
@@ -257,7 +412,9 @@ def export(path, names):
     for o in bpy.data.objects:
         o.select_set(o.name in names or any(o.name.startswith(n) for n in names if n.endswith('_')))
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
-                              export_texcoords=True, export_normals=True, export_materials='EXPORT', export_extras=True)
+                              export_texcoords=False, export_normals=True, export_materials='EXPORT', export_extras=True,
+                              export_draco_mesh_compression_enable=DRACO, export_draco_mesh_compression_level=7,
+                              export_draco_position_quantization=14, export_draco_normal_quantization=8)
     print('wrote', path, os.path.getsize(path), 'bytes')
 
 
@@ -267,12 +424,17 @@ m_side = mat('LandSide', srgb('#b98f5e'), 0.95)
 m_grass = mat('Grass', srgb('#6f9e45'), 0.95)
 m_rock = mat('Rock', srgb('#7b6753'), 1.0)
 m_mtn = mat('Mountain', srgb('#6c8f74'), 1.0)
-m_vine = mat('Vine', srgb('#3e6b2f'), 0.9, double=True)
-build_districts(m_land, m_side)
+m_vine = mat('Vine', srgb('#4a5a2a'), 0.9, double=True)
+m_leafv = mat('VineLeaf', srgb('#4f8f3a'), 0.8, double=True)
+m_root = mat('Root', srgb('#5b4632'), 0.95)
+m_trunk = mat('Trunk', srgb('#5a4330'), 0.9)
+m_crown = mat('Crown', srgb('#3f7f4a'), 0.85)
+build_districts(m_land, m_side, m_mtn)
 build_base(m_grass, m_rock)
-build_islets(m_grass, m_rock, m_mtn)
-build_vines(m_vine)
-export(os.path.join(OUT, 'island.glb'), ['D_', 'IslandBase', 'Islet_', 'Vines'])
+build_underside(m_rock, m_root)
+build_islets(m_grass, m_rock, m_mtn, m_trunk, m_crown)
+build_vines(m_vine, m_leafv)
+export(os.path.join(OUT, 'island.glb'), ['D_', 'IslandBase', 'Underside', 'Islet_', 'Vines'])
 
 
 # ---------------- ต้นมันสำปะหลัง ----------------
