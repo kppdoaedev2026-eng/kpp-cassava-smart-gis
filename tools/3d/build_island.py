@@ -4,7 +4,7 @@
 อ่าน assets/3d/island_meta.json (จาก prep_island.py) → assets/3d/island.glb, assets/3d/cassava.glb
 - อำเภอ = แท่งแยกชิ้น ชื่อ D_<รหัส> จุดหมุนอยู่ที่จุดป้ายชื่อ เว็บยกขึ้นได้ทีละอำเภอ (รูปทรงตามขอบเขตจริง)
 - ฐานเกาะ = หน้าผาหินใต้ขอบจังหวัด ผิวขรุขระจาก noise (ตกแต่ง ไม่แทนข้อมูล)
-- ภูเขา = แนวเขาด้านตะวันตก (ทิศเดียวกับเทือกเขาจริงฝั่ง อ.คลองลาน/ปางศิลาทอง) เป็นฉากหลัง เว็บเปลี่ยนสีตามช่วงพืช
+- เกาะหินลอยฟ้าเล็กรอบเกาะ (บางก้อนมียอดเขา วัสดุ Mountain) และเถาวัลย์ห้อยใต้เกาะ = ตกแต่ง เว็บเปลี่ยนสียอดเขาตามผลผลิตต่อไร่
 - ต้นมัน = ลำต้นข้อ ก้านใบสีแดง ใบรูปฝ่ามือ 5 แฉก ทำเป็นโมเดลเดียวให้เว็บวางซ้ำ (instancing)
 """
 import bpy, bmesh, json, math, os, random
@@ -141,7 +141,7 @@ def build_base(m_grass, m_rock):
             j = (i + 1) % N
             f = bm.faces.new((a[i], a[j], b[j], b[i]))
             f.material_index = 0 if li == 0 else 1
-    tip = bm.verts.new((0.4, -0.3, dense[-1][0] - 1.4))
+    tip = bm.verts.new((0.4, -0.3, dense[-1][0] - 1.6))
     last = vrings[-1]
     for i in range(N):
         f = bm.faces.new((last[(i + 1) % N], last[i], tip))
@@ -162,36 +162,94 @@ def build_base(m_grass, m_rock):
     ob.data.materials.append(m_rock)
 
 
-def build_mountains(m_mtn):
-    """แนวเขาครึ่งวงแหวนด้านตะวันตก-เหนือ ห่างจากเกาะ (ฉากหลัง)"""
-    R0, R1, A0, A1, NU, NV = 20.0, 32.0, math.radians(90), math.radians(255), 180, 34
+def rock_rings(bm, rings, seed, mat_top=0, mat_side=1):
+    """ต่อชั้นวงรอบ (z, [(x,y)...]) เป็นก้อนหินกลับหัว ปลายแหลมด้านล่าง"""
+    vr = [[bm.verts.new((x, y, z)) for x, y in pts] for z, pts in rings]
+    top = bm.faces.new(vr[0]); top.material_index = mat_top
+    n = len(vr[0])
+    for a, b in zip(vr, vr[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            f = bm.faces.new((a[i], a[j], b[j], b[i])); f.material_index = mat_side
+    cz = rings[-1][0]
+    tip = bm.verts.new((rings[-1][1][0][0] * 0.1, rings[-1][1][0][1] * 0.1, cz - abs(cz) * 0.45 - 0.4))
+    for i in range(n):
+        f = bm.faces.new((vr[-1][(i + 1) % n], vr[-1][i], tip)); f.material_index = mat_side
+    return top
+
+
+def build_islets(m_grass, m_rock, m_mtn):
+    """เกาะหินลอยฟ้าเล็ก ๆ รอบเกาะหลัก บางก้อนมียอดเขา (สียอดเขาเปลี่ยนตามผลผลิตต่อไร่บนหน้าเว็บ)"""
+    spots = [(150, 17.5, 2.6, 2.4, True), (118, 21.5, 5.2, 1.9, True), (185, 19.0, 0.8, 3.0, True), (212, 23.0, 3.8, 1.6, True),
+             (70, 20.0, 1.6, 1.4, False), (35, 17.0, 4.6, 1.0, False), (250, 18.5, -1.2, 1.2, False), (330, 19.5, 2.2, 1.6, True),
+             (290, 22.5, 6.0, 1.1, False), (5, 23.0, -0.6, 2.0, True)]
+    for k, (ang, R, z0, size, peak) in enumerate(spots):
+        a = math.radians(ang)
+        cx, cy = math.cos(a) * R, math.sin(a) * R
+        N = 26
+        rings = []
+        lean = Vector((random.uniform(-0.25, 0.25), random.uniform(-0.25, 0.25)))
+        for li, (zl, sc) in enumerate([(0.0, 1.0), (-0.25 * size, 0.97), (-0.6 * size, 0.85), (-1.0 * size, 0.66), (-1.45 * size, 0.5), (-1.9 * size, 0.33), (-2.4 * size, 0.16)]):
+            pts = []
+            off = lean * (li * size * 0.35)
+            for i in range(N):
+                t = 2 * math.pi * i / N
+                n1 = noise.noise(Vector((math.cos(t) * 1.6 + k * 5, math.sin(t) * 1.6, zl * 1.1)))
+                n2 = noise.noise(Vector((math.cos(t) * 4.5 + k, math.sin(t) * 4.5, zl * 3.0)))
+                r = size * sc * (1 + (0.35 * n1 + 0.15 * n2) * (1 if li else 0.4))
+                pts.append((math.cos(t) * r + off.x, math.sin(t) * r + off.y))
+            rings.append((zl + (0.12 * size * noise.noise(Vector((k, li, 0.3))) if li else 0), pts))
+        bm = bmesh.new()
+        top = rock_rings(bm, rings, k)
+        bmesh.ops.triangulate(bm, faces=[top], ngon_method='EAR_CLIP')
+        if peak:
+            # ยอดเขา: กรวยขรุขระบนเกาะ
+            NP, NR, ph = 20, 6, size * (1.1 + 0.5 * random.random())
+            grid = []
+            for ir in range(NR + 1):
+                rr = size * 0.82 * (1 - ir / NR)
+                row = []
+                for i in range(NP):
+                    t = 2 * math.pi * i / NP
+                    jag = 1 + 0.25 * noise.noise(Vector((math.cos(t) * 2 + k * 3, math.sin(t) * 2, ir * 0.5)))
+                    h = ph * (ir / NR) ** 0.85 * jag
+                    row.append(bm.verts.new((math.cos(t) * rr * jag, math.sin(t) * rr * jag, 0.02 + h)))
+                grid.append(row)
+            for ir in range(NR):
+                for i in range(NP):
+                    j = (i + 1) % NP
+                    f = bm.faces.new((grid[ir][i], grid[ir][j], grid[ir + 1][j], grid[ir + 1][i])); f.material_index = 2
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        ob = obj_from_bm('Islet_%d' % k, bm, None, smooth_angle=50)
+        for m in (m_grass, m_rock, m_mtn):
+            ob.data.materials.append(m)
+        ob.location = (cx, cy, z0)
+
+
+def build_vines(m_vine):
+    """เถาวัลย์ห้อยจากขอบหน้าผาใต้เกาะ (ตกแต่ง)"""
+    ring = resample(IN['cliff'][1]['ring'], 260)
+    z = IN['cliff'][1]['z']
     bm = bmesh.new()
-    grid = []
-    for iv in range(NV + 1):
-        r = R0 + (R1 - R0) * iv / NV
-        row = []
-        for iu in range(NU + 1):
-            a = A0 + (A1 - A0) * iu / NU
-            x, y = math.cos(a) * r, math.sin(a) * r
-            ridge = 1 - abs(noise.noise(Vector((x * 0.17, y * 0.17, 3.1))))
-            ridge = max(0.0, min(1.0, ridge)) ** 2.2
-            detail = noise.noise(Vector((x * 0.5, y * 0.5, 9.0))) * 0.7 + noise.noise(Vector((x * 1.4, y * 1.4, 2.0))) * 0.25
-            big = 0.6 + 0.4 * noise.noise(Vector((x * 0.05, y * 0.05, 5.0)))
-            fall_r = max(0.0, math.sin(math.pi * iv / NV)) ** 0.7
-            fall_a = max(0.0, math.sin(math.pi * iu / NU)) ** 0.5
-            h = (ridge * 6.5 * big + detail + 0.4) * fall_r * fall_a
-            # ฝั่งตะวันตก (มุม ~180°) สูงกว่า ตามภูมิประเทศจริงที่เทือกเขาอยู่ด้านตะวันตก
-            h *= 0.55 + 0.45 * math.cos(a - math.pi) ** 2
-            row.append(bm.verts.new((x, y, h - 1.2)))
-        grid.append(row)
-    for iv in range(NV):
-        for iu in range(NU):
-            bm.faces.new((grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        if f.normal.z < 0:
-            f.normal_flip()
-    obj_from_bm('Mountains', bm, m_mtn, smooth_angle=70)
+    for k in range(0, 260, 3):
+        if random.random() < 0.35:
+            continue
+        p = ring[k]
+        out = p.normalized() if p.length else Vector((1, 0))
+        L = 0.8 + random.random() * 2.6
+        seg = 7
+        for rot in (0, 1):                       # สองแผ่นไขว้ให้ดูมีปริมาตร
+            side = Vector((-out.y, out.x, 0)) if rot == 0 else Vector((out.x, out.y, 0))
+            rows = []
+            for s_ in range(seg + 1):
+                t = s_ / seg
+                w = 0.05 * (1 - t) + 0.012
+                c = Vector((p.x, p.y, z - 0.05)) + Vector((out.x, out.y, 0)) * (0.12 * math.sin(t * 2.2)) - Vector((0, 0, L * t))
+                rows.append((bm.verts.new(c - side * w), bm.verts.new(c + side * w)))
+            for s_ in range(seg):
+                a, b = rows[s_], rows[s_ + 1]
+                bm.faces.new((a[0], a[1], b[1], b[0]))
+    obj_from_bm('Vines', bm, m_vine, smooth_angle=80)
 
 
 def export(path, names):
@@ -209,10 +267,12 @@ m_side = mat('LandSide', srgb('#b98f5e'), 0.95)
 m_grass = mat('Grass', srgb('#6f9e45'), 0.95)
 m_rock = mat('Rock', srgb('#7b6753'), 1.0)
 m_mtn = mat('Mountain', srgb('#6c8f74'), 1.0)
+m_vine = mat('Vine', srgb('#3e6b2f'), 0.9, double=True)
 build_districts(m_land, m_side)
 build_base(m_grass, m_rock)
-build_mountains(m_mtn)
-export(os.path.join(OUT, 'island.glb'), ['D_', 'IslandBase', 'Mountains'])
+build_islets(m_grass, m_rock, m_mtn)
+build_vines(m_vine)
+export(os.path.join(OUT, 'island.glb'), ['D_', 'IslandBase', 'Islet_', 'Vines'])
 
 
 # ---------------- ต้นมันสำปะหลัง ----------------

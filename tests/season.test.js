@@ -48,6 +48,7 @@ t('หน้าเกาะ 3 มิติ: ไม่มีคาดการณ
   const meta = JSON.parse(fs.readFileSync(path.join(R, 'assets/3d/island_meta.json'), 'utf8'));
   assert.strictEqual(meta.districts.length, 11);
   assert.ok(meta.river && meta.river.lines.length >= 1 && /OpenStreetMap/.test(meta.river.source), 'แม่น้ำปิงต้องมีแหล่งที่มา');
+  assert.ok(meta.map && /Natural Earth/.test(meta.map.source) && meta.map.countries.some((c) => c.iso === 'THA') && meta.map.kpp.length > 10, 'แผนที่ประเทศไทยด้านล่างต้องมีแหล่งที่มาและตำแหน่งจังหวัด');
   const glb = ['island.glb', 'cassava.glb'].map((f) => fs.statSync(path.join(R, 'assets/3d', f)).size);
   assert.ok(glb[0] + glb[1] < 3 * 1024 * 1024, 'GLB รวมต้องไม่เกิน 3 MB ได้ ' + (glb[0] + glb[1]));
   const bin = fs.readFileSync(path.join(R, 'assets/3d/island.glb')).toString('latin1');

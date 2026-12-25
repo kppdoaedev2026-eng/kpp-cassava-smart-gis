@@ -52,7 +52,7 @@ if prov.geom_type != 'Polygon':
     prov = max(prov.geoms, key=lambda g: g.area)
 # ชั้นหน้าผาใต้เกาะ: ขอบจังหวัดขยาย/หดตามความลึก (ให้ Blender ต่อเป็นผิวหินแล้วใส่ผิวขรุขระ)
 cliff = []
-for depth, buf in [(0.0, 0.22), (-0.35, 0.16), (-0.9, -0.35), (-1.7, -1.6), (-2.6, -3.6), (-3.4, -6.2)]:
+for depth, buf in [(0.0, 0.22), (-0.35, 0.18), (-1.3, -0.3), (-2.8, -1.8), (-4.4, -3.9), (-6.0, -6.4), (-7.2, -8.6)]:
     g = prov.buffer(buf, join_style=1).simplify(0.06)
     if g.is_empty:
         break
@@ -72,6 +72,29 @@ if os.path.exists(osm):
     river = {'source': 'OpenStreetMap contributors (ODbL) · waterway=river name=แม่น้ำปิง',
              'lines': [[[round(x, 3), round(y, 3)] for x, y in g.coords] for g in parts]}
 
+# แผนที่ประเทศไทยด้านล่าง (เกาะลอยขึ้นจากตำแหน่งจริงของจังหวัด) · Natural Earth 1:50m (สาธารณสมบัติ)
+MAP_KM = 15.0
+mk = SCALE_KM / MAP_KM
+def PM(lon, lat):
+    x, y = P(lon, lat)
+    return (x * mk, y * mk)
+mapd = None
+ne = os.path.join(ROOT, 'tools', '3d', 'ne_thailand.json')
+if os.path.exists(ne):
+    d = json.load(io.open(ne, encoding='utf-8'))
+    countries = []
+    for f in d['features']:
+        g = f['geometry']
+        polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
+        rings = []
+        for poly in polys:
+            q = Polygon([PM(*pt) for pt in poly[0]]).simplify(0.05)
+            if q.is_valid and q.area > 0.15:
+                rings.append(ring(q))
+        countries.append({'iso': f['properties']['iso'], 'name': f['properties']['name'], 'rings': rings})
+    mapd = {'source': d['source'], 'scale_km': MAP_KM, 'countries': countries,
+            'kpp': ring(Polygon([(x * mk, y * mk) for x, y in prov.exterior.coords]).simplify(0.01))}
+
 out = {
     'note': 'สร้างจาก data/geo.js ด้วย tools/3d/prep_island.py · พิกัดท้องถิ่น x=ตะวันออก y=เหนือ',
     'proj': {'lon0': lon0, 'lat0': lat0, 'kx': kx, 'ky': ky, 'scale_km': SCALE_KM},
@@ -79,6 +102,7 @@ out = {
     'province': ring(prov),
     'cliff': cliff,
     'river': river,
+    'map': mapd,
 }
 io.open(os.path.join(ROOT, 'assets', '3d', 'island_meta.json'), 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False))
 b = prov.bounds
