@@ -67,11 +67,11 @@ KPP.Exporter = (function () {
       <b>${value}<small>${unit || ''}</small></b><span class="r-ks">${ch || ''}${line || ''}</span></div>`);
     const reg = S.year === 2569 && a.hh, ly = Math.max(...Object.keys(DA.D.official).map(Number)), F = { district: S.district, tambon: S.tambon };
     k('#065F46', reg ? 'พื้นที่ปลูกที่ขึ้นทะเบียน' : 'พื้นที่ปลูกมันสำปะหลัง', U.fmt(a.planted), 'ไร่',
-      reg ? `${U.fmt(a.hh)} ครัวเรือน` : (yo.comparable && U.isNum(yo.value) ? `${yo.value >= 0 ? '▲ +' : '▼ '}${U.pct(yo.value)} จากปี ${S.year - 1}` : ''), '',
+      reg ? `${U.fmt(a.hh)} ครัวเรือน` : (yo.comparable && U.isNum(yo.value) ? `${yo.value >= 0 ? '▲ +' : '▼ '}${U.pct(yo.value)} จากฤดู ${DA.season(S.year - 1)}` : ''), '',
       reg ? `พื้นที่ตามทะเบียนเกษตรกร ปี 2569 ซึ่งขึ้นทะเบียนแล้ว ${U.pct(a.coverage, 0)} ของพื้นที่ปลูก จึงไม่เทียบกับสถิติทางการของปีก่อน` : 'สถิติทางการ (สำนักงานเศรษฐกิจการเกษตร)');
     const now = U.isNum(a.production), o = now ? a : DA.agg(ly, F);
-    k('#b7791f', now ? 'ผลผลิตรวม' : `ผลผลิตล่าสุด (ปี ${ly})`, U.fmt(o.production), 'ตัน', `เฉลี่ย ${U.fmt(o.yield)} กก./ไร่`, '',
-      `ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว${now ? '' : ` · ปี ${S.year} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงปี ${ly}`}`);
+    k('#b7791f', now ? 'ผลผลิตรวม' : `ผลผลิตล่าสุด (ฤดู ${DA.season(ly)})`, U.fmt(o.production), 'ตัน', `เฉลี่ย ${U.fmt(o.yield)} กก./ไร่`, '',
+      `ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว${now ? '' : ` · ฤดู ${DA.season(S.year)} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงฤดู ${DA.season(ly)}`}`);
     k('#b2182b', 'พื้นที่เป็นโรคใบด่าง', U.fmt(a.cmd), 'ไร่', hasCmd ? `${U.pct(a.cmdPct)} ของพื้นที่ปลูก` : 'ไม่มีรายงานในปีนี้', hasCmd ? lvc(a.cmdSeverity) : '',
       hasCmd ? `ร้อยละ = พื้นที่ระบาด ÷ พื้นที่ปลูกตามรายงานสำรวจโรค${a.cmdFarmers ? ` · เกษตรกรที่พบโรค ${U.fmt(a.cmdFarmers)} ราย` : ''}` : '');
     k('#1a7f37', 'ปลูกพันธุ์ทนโรคแล้ว', U.fmt(a.resist), 'ไร่', U.isNum(a.resist) ? `${U.pct(a.resistPct)} ของพื้นที่ขึ้นทะเบียน` : 'มีข้อมูลเฉพาะปี 2569', '',
@@ -111,11 +111,11 @@ KPP.Exporter = (function () {
       const goalRows = S.year === 2569 ? DA.D.districts.filter((d) => !S.district || d.code === S.district).map((d) => Object.assign({ name: d.name }, KPP.App.cmdGoal(d.code) || {})).filter((r) => r.base > 0).sort((x, y) => y.replant - x.replant) : [];
       const blocks = [];
       blocks.push(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="assets/img/logo-doae.png" style="width:56px;border:0"><img src="assets/img/seal-kpp.png" style="width:56px;border:0">
-          <div><h1>รายงานสรุปสถานการณ์มันสำปะหลัง ${U.esc(scopeName(S))} ปีเพาะปลูก ${S.year}</h1>
+          <div><h1>รายงานสรุปสถานการณ์มันสำปะหลัง ${U.esc(scopeName(S))} · ${DA.yearLabel(S.year)}</h1>
           <div class="r-sub" style="margin:0">${U.esc(C.TITLE)} · จัดทำเมื่อ ${U.thaiDate()}<br>จัดทำโดย ${U.esc(C.DEVELOPER)} ${U.esc(C.DEVELOPER_TITLE)} ${U.esc(C.DEVELOPER_UNIT)}</div></div></div>
         ${kpiBlock(S, a, yo, hasCmd, goal)}`);
       blocks.push(KPP.App.summaryHtml(true));
-      blocks.push(`<h2>แผนที่ ${U.esc(scopeName(S))} ปี ${S.year}</h2><div style="position:relative"><img src="${mapCanvas.toDataURL('image/jpeg', 0.9)}" alt="แผนที่">
+      blocks.push(`<h2>แผนที่ ${U.esc(scopeName(S))} · ${DA.yearLabel(S.year)}</h2><div style="position:relative"><img src="${mapCanvas.toDataURL('image/jpeg', 0.9)}" alt="แผนที่">
           <div class="legend" style="position:absolute;left:10px;bottom:10px;max-height:none;background:#fff;color:#0f172a;border-color:#e2e8f0">${legendHtml}</div></div>`);
       if (hasCmd) {
         const atlasCanvas = KPP.Map.renderAtlasCanvas({ year: S.year, district: S.district, tambon: null });
@@ -125,7 +125,7 @@ KPP.Exporter = (function () {
         blocks.push(...tblBlocks(`ตารางการจัดการโรคใบด่างราย${uw}`, [uw, 'พื้นที่ปลูก', 'ระบาด', '% ระบาด', 'ต้านทาน', 'ทนทาน', 'ทั่วไป', 'อ่อนแอ', 'คะแนนเสี่ยง', 'ระดับ'],
           cm.map((r) => [U.esc(r.name), U.fmt(r.standing ?? r.planted), U.fmt(r.cmd), U.pct(r.cmdPct), U.fmt(r.resistant), U.fmt(r.tolerant), U.fmt(r.general), U.fmt(r.susceptible), r.cmdIndex ?? '–', r.cmdLevel.icon + ' ' + r.cmdLevel.label])));
       } else {
-        blocks.push(`<h2>โรคใบด่างมันสำปะหลัง</h2><p class="r-note" style="font-size:13px">ปีเพาะปลูก ${S.year} ไม่มีรายงานพื้นที่ระบาด จึงไม่แสดงชุดแผนที่และตารางการจัดการโรค — ดูรายงานปีเพาะปลูก 2569 (${U.esc(DA.D.rep.cmd ? DA.D.rep.cmd.period : '')})</p>`);
+        blocks.push(`<h2>โรคใบด่างมันสำปะหลัง</h2><p class="r-note" style="font-size:13px">ฤดู ${DA.season(S.year)} ไม่มีรายงานพื้นที่ระบาด จึงไม่แสดงชุดแผนที่และตารางการจัดการโรค — ดูรายงานฤดู ${DA.season(2569)} (${U.esc(DA.D.rep.cmd ? DA.D.rep.cmd.period : '')})</p>`);
       }
       blocks.push(...tblBlocks('ตารางวิเคราะห์ความเสี่ยงรวมและข้อเสนอแนะ', [uw, 'พื้นที่ขึ้นทะเบียน', 'ใบด่าง*', 'ต้านทาน+ทนทาน', 'เสี่ยงน้ำท่วม (ไร่)', 'ศจช. ใกล้สุด (กม.)', 'คะแนนเสี่ยง', 'ระดับ'],
         rm.map((r) => [U.esc(r.name), U.fmt(r.planted), U.pct(r.cmdPct), U.pct(r.resistPct), U.fmt(r.flood), r.nearestPest ? U.fmt(r.nearestPest.km, 1) : '–', r.score ?? '–', r.level.icon + ' ' + r.level.label]),
@@ -183,7 +183,7 @@ KPP.Exporter = (function () {
     DA.D.districts.forEach((d) => DA.byTambon(2569, d.code).forEach((u) => tRows.push({ 'อำเภอ': d.name, 'ตำบล': u.name, 'รหัสตำบล': u.code, 'แปลง': u.parcels, 'พื้นที่ปลูก (ไร่)': r0(u.planted), 'ต้านทาน': r0(u.resistant), 'ทนทาน': r0(u.tolerant), 'ทั่วไป': r0(u.general), 'อ่อนแอ': r0(u.susceptible), 'ดิน S1': r0(u.soil_S1), 'ดิน S2': r0(u.soil_S2), 'ดิน S3': r0(u.soil_S3), 'ดิน N': r0(u.soil_N), 'ระบาดใบด่าง*': r0(u.cmd), 'ทับซ้อนน้ำท่วม': r0(u.flood) })));
     add(tRows, 'รายตำบล 2569');
     if (window.KPP_LDD) add(window.KPP_LDD.table7.rows.map((r) => ({ 'อำเภอ': r.district, 'ศักยภาพ S1': r.potential.S1, 'ศักยภาพ S2': r.potential.S2, 'ศักยภาพ S3': r.potential.S3, 'ศักยภาพ N': r.potential.N, 'ปลูก S1': r.planted.S1, 'ปลูก S2': r.planted.S2, 'ปลูก S3': r.planted.S3, 'ปลูก N': r.planted.N, 'คงเหลือ S1': r.remaining.S1, 'คงเหลือ S2': r.remaining.S2 })), 'LDD ความเหมาะสมดิน');
-    add(DA.trend({}).map((x) => ({ 'ปี': x.year, 'พื้นที่ปลูก': r0(x.planted), 'ผลผลิต (ตัน)': r0(x.production), 'ผลผลิตเฉลี่ย': r0(x.yield), '% ระบาดใบด่าง*': r4(x.cmdPct), 'แหล่งข้อมูล': srcL(x.src.area) })), 'แนวโน้ม 5 ปี');
+    add(DA.trend({}).filter((x) => !x.missing).map((x) => ({ 'ฤดู': x.season, 'ชนิดข้อมูล': x.kind === 'registry' ? 'ทะเบียนเกษตรกร' : 'สถิติทางการ', 'พื้นที่ปลูก': r0(x.planted), 'ผลผลิต (ตัน)': r0(x.production), 'ผลผลิตเฉลี่ย': r0(x.yield), '% ระบาดใบด่าง*': r4(x.cmdPct), 'แหล่งข้อมูล': srcL(x.src.area) })), 'แนวโน้มรายฤดู');
     add([['กลุ่มพันธุ์', 'พันธุ์'], ...C.VARIETY_CLASSES.map((v) => [v.label, DA.allVarieties().filter((n) => DA.varietyClass(n) === v.key).join(', ')])], 'กลุ่มพันธุ์');
     add([['แหล่งข้อมูล', 'คำอธิบาย'], ...Object.values(C.SOURCES).map((s) => [s.label, s.note]), ['สูตร', 'ผลผลิตเฉลี่ย (กก./ไร่) = ผลผลิตรวม (ตัน) ÷ เนื้อที่เก็บเกี่ยว (ไร่) × 1,000'], ['ผู้พัฒนา', C.DEVELOPER + ' ' + C.DEVELOPER_TITLE + ' ' + C.DEVELOPER_UNIT]], 'แหล่งข้อมูล');
     XLSX.writeFile(wb, `สรุปมันสำปะหลังกำแพงเพชร_${S.year}_${stamp()}.xlsx`);

@@ -18,3 +18,7 @@ data/source/ldd_soil/
 node_modules/
 package.json
 package-lock.json
+
+# เอกสารวางแผนและคาดการณ์ ใช้ภายใน ห้ามขึ้น GitHub
+_private/
+/CLAUDE.md

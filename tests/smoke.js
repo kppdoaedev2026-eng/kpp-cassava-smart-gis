@@ -73,6 +73,42 @@ window.KPPSmoke = (function () {
       const bad = S.records.filter((r) => !(r.rai > 0) || (r.d && !DA.D.dByCode[r.d]));
       if (bad.length) fail('ทะเบียนสนับสนุน', bad.length + ' แถวไม่มีไร่หรือรหัสอำเภอไม่ถูกต้อง');
     }
+    /* ระยะ 1: ป้ายฤดู · ฤดูที่ขาดเว้นช่อง · ทะเบียนไม่ต่อเส้นกับสถิติ · ยอดทางการ · แท็บเพราะอะไร */
+    const CHS = K.Charts.charts, SEAS = ['2566/67', '2567/68', '2568/69', '2569/70'];
+    const axisOk = (id) => {
+      const c = CHS[id]; if (!c) return fail('ฤดู', `ไม่มีกราฟ ${id}`);
+      const L = c.data.labels.map(String), i = L.indexOf(SEAS[0]);
+      if (i < 0 || SEAS.some((s, k) => L[i + k] !== s)) return fail('ฤดู', `${id} แกนต้องมี ${SEAS.join(', ')} ติดกัน ได้ ${L.slice(-6).join(', ')}`);
+      c.data.datasets.forEach((ds) => {
+        if (ds.spanGaps) fail('ฤดู', `${id} "${ds.label}" ต้องไม่เชื่อมข้ามช่องว่าง (spanGaps)`);
+        if (ds.data[i + 2] != null) fail('ฤดู', `${id} "${ds.label}" ฤดู 2568/69 ต้องเว้นว่าง`);
+        if (ds.data[i + 1] != null && ds.data[i + 3] != null) fail('ฤดู', `${id} "${ds.label}" มีทั้งสถิติ 2567/68 และทะเบียน 2569/70 ในเส้นเดียว`);
+      });
+      return { L, c };
+    };
+    [...doc.getElementById('fYear').options].forEach((o) => { if (!/^ฤดู \d{4}\/\d{2} · (สถิติทางการ|ทะเบียนเกษตรกร)$/.test(o.textContent)) fail('ฤดู', 'ตัวเลือกปีต้องเป็น "ฤดู 2567/68 · สถิติทางการ" ได้ ' + o.textContent); });
+    goTab('ov'); await sleep(150); axisOk('chTrendCmd'); axisOk('chTrendYield');
+    goMod('prod'); await sleep(150); goTab('dash'); await sleep(150);
+    const pt = axisOk('chProdTrend');
+    if (pt) {
+      const prodDs = pt.c.data.datasets.find((d) => d.yAxisID === 'y2'), v = (s) => prodDs && prodDs.data[pt.L.indexOf(s)];
+      if (pt.L[0] !== '2551/52') fail('ฤดู', 'กราฟทั้งจังหวัดต้องเริ่มฤดู 2551/52 (สศก. 17 ฤดู) ได้ ' + pt.L[0]);
+      if (v('2566/67') !== 2159618 || v('2567/68') !== 1977653) fail('ยอดทางการ', `กราฟ 2566/67 = ${v('2566/67')} 2567/68 = ${v('2567/68')}`);
+    }
+    const kpiText = [...doc.querySelectorAll('.kpi')].map((k) => k.innerText).join(' ');
+    if (!/1,977,653/.test(kpiText) || !/ฤดู 2567\/68/.test(kpiText)) fail('ยอดทางการ', 'การ์ดผลผลิตต้องแสดง ฤดู 2567/68 = 1,977,653 ตัน');
+    goTab('tbl'); await sleep(100);
+    { const tx = doc.getElementById('sideBody').innerText; if (!/ฤดู 2567\/68/.test(tx) || !/1,977,653/.test(tx)) fail('ยอดทางการ', 'ตารางรายอำเภอต้องเป็นฤดู 2567/68 รวม 1,977,653 ตัน'); }
+    const why = doc.querySelector('#sideTabs .tab[data-tab="why"]');
+    if (!why) fail('เพราะอะไร', 'ไม่มีแท็บ "เพราะอะไร" ในโมดูลการผลิต');
+    else {
+      why.click(); await sleep(150);
+      const tx = doc.getElementById('sideBody').innerText;
+      ['2566/67', '2567/68', '−181,965', '−152,960', '+25,843', '−54,848'].forEach((s) => { if (!tx.includes(s)) fail('เพราะอะไร', 'ทั้งจังหวัด 2566/67 → 2567/68 ต้องแสดง ' + s); });
+      if (!CHS.chWhy) fail('เพราะอะไร', 'ไม่มีกราฟแยกสาเหตุ chWhy');
+    }
+    goMod('overview'); await sleep(150);
+
     win.console.error = origErr;
     errs.forEach((e) => fail('console', e));
     return { checked: n, failures: fails, ok: !fails.length };

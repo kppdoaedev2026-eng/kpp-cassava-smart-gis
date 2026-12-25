@@ -65,6 +65,9 @@ KPP.Data = (function () {
     Object.values(D.tambonsByDistrict).forEach((a) => a.sort((x, y) => x.name.localeCompare(y.name, 'th')));
 
     S.rows.forEach((r) => { (D.official[r.year] = D.official[r.year] || {})[r.district_code] = r; });
+    // ฤดูที่ data/stats.js ยังไม่มี (เช่น 2567/68 จาก สศก. รายอำเภอ) มาจาก data/official.js · ปีที่ stats.js มีแล้วไม่ทับ
+    const OFF = window.KPP_OFFICIAL;
+    if (OFF) OFF.districts.forEach((r) => { const o = (D.official[r.year] = D.official[r.year] || {}); if (!o[r.district_code]) o[r.district_code] = Object.assign({ src: 'OAE' }, r); });
     D.districts.forEach((d) => {
       let p = 0, h = 0;
       [2565, 2566, 2567].forEach((y) => { const r = D.official[y] && D.official[y][d.code]; if (r) { p += r.production; h += r.harvested; } });
@@ -395,8 +398,15 @@ KPP.Data = (function () {
   const CMD_BREAKS = [0.05, 0.15, 0.30];   // สัดส่วนพื้นที่ระบาดต่อพื้นที่ปลูก: ต่ำ / ปานกลาง / สูง / วิกฤต
   function severity(p) { return level4(U.isNum(p) ? p * 100 : null, CMD_BREAKS.map((b) => b * 100)); }
 
+  /* ---------- ป้ายฤดู: รหัสปีภายใน → ฤดูเพาะปลูก (สูตรอยู่ใน engine/season.js ที่เดียว) ---------- */
+  const isRegYear = (y) => (C.REGISTRY_YEARS || []).includes(+y);
+  const season = (y) => (isRegYear(y) ? CASSAVA.registrySeason(+y) : CASSAVA.officialSeason(+y));
+  const yearLabel = (y) => `ฤดู ${season(y)} · ${isRegYear(y) ? 'ทะเบียนเกษตรกร' : 'สถิติทางการ'}`;
+
   function yoy(year, f) {
-    const cur = agg(year, f), prev = C.YEARS.includes(year - 1) || D.official[year - 1] ? agg(year - 1, f) : null;
+    // เทียบได้เฉพาะฤดูที่ติดกันจริงและนิยามพื้นที่เดียวกัน: ทะเบียน 2569 (2569/70) กับสถิติ 2568 (2567/68) ห่าง 2 ฤดูและคนละนิยาม จึงไม่เทียบ
+    const sameDef = isRegYear(year) === isRegYear(year - 1) && CASSAVA.seasonStart(season(year)) - CASSAVA.seasonStart(season(year - 1)) === 1;
+    const cur = agg(year, f), prev = sameDef && (C.YEARS.includes(year - 1) || D.official[year - 1]) ? agg(year - 1, f) : null;
     if (!prev || !U.isNum(cur.planted) || !U.isNum(prev.planted) || prev.planted === 0) return { value: null, comparable: false };
     const comparable = cur.src.area === prev.src.area || (cur.src.area !== 'PARCEL' && prev.src.area !== 'PARCEL');
     return { value: (cur.planted - prev.planted) / prev.planted, comparable, prevSrc: prev.src.area };
@@ -405,7 +415,18 @@ KPP.Data = (function () {
   const byDistrict = (year) => D.districts.map((d) => Object.assign({ code: d.code, name: d.name }, agg(year, { district: d.code })));
   const byTambon = (year, dcode) => (D.tambonsByDistrict[dcode] || []).map((t) => Object.assign({ code: t.code, name: t.name, district_code: dcode }, agg(year, { tambon: t.code })));
   const allTambons = (year) => D.districts.flatMap((d) => byTambon(year, d.code));
-  const trend = (f) => C.YEARS.map((y) => Object.assign({ year: y }, agg(y, f)));
+  /** แนวโน้มรายฤดู: สถิติทางการ (ทั้งจังหวัดใช้ สศก. 17 ฤดู) + ทะเบียนเกษตรกร แยกชนิดกัน (kind) · ฤดูที่ไม่มีข้อมูลเป็นช่องว่าง (missing) ไม่ลากเส้นข้าม */
+  function trend(f = {}) {
+    const OFF = window.KPP_OFFICIAL, pts = [];
+    if (!f.district && !f.tambon && OFF) {
+      OFF.province.forEach((r) => pts.push({ season: r.season, year: CASSAVA.seasonStart(r.season) + 1, kind: 'official', planted: r.planted, harvested: r.harvested, production: r.prod,
+        yield: U.yieldKgPerRai(r.prod, r.harvested), src: { area: 'OAE', prod: 'OAE' } }));
+    } else Object.keys(D.official).map(Number).filter((y) => !isRegYear(y)).sort((a, b) => a - b)
+      .forEach((y) => pts.push(Object.assign({ year: y, season: season(y), kind: 'official' }, agg(y, f))));
+    C.YEARS.filter(isRegYear).forEach((y) => pts.push(Object.assign({ year: y, season: season(y), kind: 'registry' }, agg(y, f))));
+    pts.sort((a, b) => CASSAVA.seasonStart(a.season) - CASSAVA.seasonStart(b.season));
+    return CASSAVA.fillGaps(pts).map((x) => (x.missing ? { season: x.season, missing: true, kind: 'missing', src: {} } : x));
+  }
 
   function varietyBreakdown(f = {}) {
     const P = D.P, m = {};
@@ -584,7 +605,7 @@ KPP.Data = (function () {
 
   // มีรายงานใบด่างรายตำบลจริงในรอบล่าสุดหรือไม่ (ใช้เปิด/ปิดข้อความ "มีเฉพาะรายอำเภอ")
   const hasTambonCmd = () => !!(D.rep.cmd && D.rep.cmd.tambons && Object.keys(D.rep.cmd.tambons).length);
-  return { D, hasTambonCmd, cmdPath, resistShareByYear, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
+  return { D, season, yearLabel, isRegYear, hasTambonCmd, cmdPath, resistShareByYear, init, rebuild, agg, unit, byDistrict, byTambon, allTambons, trend, yoy, severity, level4, varietyBreakdown, riskMatrix, cmdMatrix, rootRotMatrix,
     nearestPest, nearest, hasTricho, resolveDistrict, resolveTambon, addImportRecords, clearImports, setFloodPolygons, saveSettings,
     RRW, RR_BREAKS, CMD_BREAKS, varietyClass, setVarietyClass, addVariety, resetVarieties, allVarieties, canon, ageMonthsAtPeak, DIS, VK, LV4 };
 })();

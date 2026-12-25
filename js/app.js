@@ -49,7 +49,7 @@ KPP.App = (function () {
 
   /* ---------- filters ---------- */
   function buildFilters() {
-    $('fYear').innerHTML = C.YEARS.slice().reverse().map((y) => `<option value="${y}">${y}${y === 2569 ? ' (ทะเบียนเกษตรกร)' : ' (สถิติทางการ)'}</option>`).join('');
+    $('fYear').innerHTML = C.YEARS.slice().reverse().map((y) => `<option value="${y}">${DA.yearLabel(y)}</option>`).join('');
     $('fDistrict').innerHTML = '<option value="">ทุกอำเภอ (11)</option>' + DA.D.districts.map((d) => `<option value="${d.code}">${d.name}</option>`).join('');
   }
   function syncFilters() {
@@ -61,7 +61,7 @@ KPP.App = (function () {
     $('fTambon').disabled = !state.district;
     $('fTambon').value = state.tambon || '';
     $('fRisk').value = state.risk;
-    $('presYear').textContent = 'ปีเพาะปลูก ' + state.year;
+    $('presYear').textContent = DA.yearLabel(state.year);
     document.querySelectorAll('.mod').forEach((b) => b.classList.toggle('active', b.dataset.mod === state.module));
   }
 
@@ -176,14 +176,14 @@ KPP.App = (function () {
     if (state.module === 'overview') {
       const yo = DA.yoy(Y, f()), reg2569 = Y === 2569 && a.hh;
       h = card({ accent: 'var(--brand)', label: reg2569 ? 'พื้นที่ปลูกที่ขึ้นทะเบียน' : 'พื้นที่ปลูกมันสำปะหลัง', value: U.fmt(a.planted), unit: 'ไร่',
-        sub: reg2569 ? `${U.fmt(a.hh)} ครัวเรือน` : (U.isNum(yo.value) && yo.comparable ? `${dpct(yo.value)} จากปี ${Y - 1}` : ''),
+        sub: reg2569 ? `${U.fmt(a.hh)} ครัวเรือน` : (U.isNum(yo.value) && yo.comparable ? `${dpct(yo.value)} จากฤดู ${DA.season(Y - 1)}` : ''),
         info: li(reg2569 && `${U.fmt(a.hh)} ครัวเรือน · ${U.fmt(a.regParcels)} แปลง`, a.dmgRai && `แจ้งพื้นที่เสียหาย ${U.fmt(a.dmgRai)} ไร่`,
-          reg2569 ? 'ปี 2569 เป็นพื้นที่ตามทะเบียนเกษตรกรที่ยังขึ้นทะเบียนไม่ครบ จึงไม่เทียบกับสถิติทางการของปีก่อน'
-            : U.isNum(yo.value) ? (yo.comparable ? `เปลี่ยนจากปี ${Y - 1}: ${dpct(yo.value)}` : 'ปีก่อนเป็นข้อมูลต่างแหล่ง จึงไม่เปรียบเทียบ') : 'ไม่มีข้อมูลปีก่อนให้เปรียบเทียบ'), src: a.src.area })
+          reg2569 ? `ฤดู ${DA.season(Y)} เป็นพื้นที่ตามทะเบียนเกษตรกรที่ยังขึ้นทะเบียนไม่ครบ คนละนิยามกับสถิติทางการ จึงไม่เทียบกับฤดูก่อน`
+            : U.isNum(yo.value) ? (yo.comparable ? `เปลี่ยนจากฤดู ${DA.season(Y - 1)}: ${dpct(yo.value)}` : 'ฤดูก่อนเป็นข้อมูลต่างแหล่ง จึงไม่เปรียบเทียบ') : 'ไม่มีข้อมูลฤดูก่อนหน้าที่ติดกันและนิยามเดียวกันให้เปรียบเทียบ'), src: a.src.area })
         + (() => {
           const now = U.isNum(a.production), ly = lastOfficialYear(), o = now ? a : DA.agg(ly, f());
           return card({ accent: 'var(--gold)', label: now ? 'ผลผลิตรวม' : `ผลผลิตล่าสุด (ปี ${ly})`, value: U.fmt(o.production), unit: 'ตัน', sub: `เฉลี่ย ${U.fmt(o.yield)} กก./ไร่`,
-            info: li('ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว', !now && `ปี ${Y} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงปีล่าสุดที่มี (${ly})`), src: now ? a.src.prod : 'OFFICIAL',
+            info: li('ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว', !now && `ฤดู ${DA.season(Y)} ยังไม่มีสถิติผลผลิตทางการ จึงแสดงฤดูล่าสุดที่มี (${DA.season(ly)})`), src: now ? a.src.prod : 'OFFICIAL',
             vs: PV ? vs(o.yield, DA.agg(now ? Y : ly, PF).yield, 1, false) : '' });
         })()
         + cmdCard()
@@ -533,7 +533,7 @@ KPP.App = (function () {
   function areaHtml() {
     const a = DA.agg(state.year, f()), sc = U.esc(scopeName());
     let head;
-    if (!U.isNum(a.cmd)) head = `ปี ${state.year} ยังไม่มีรายงานพื้นที่ระบาดโรคใบด่าง${state.district ? ' ของ ' + sc : ''}`;
+    if (!U.isNum(a.cmd)) head = `ฤดู ${DA.season(state.year)} ยังไม่มีรายงานพื้นที่ระบาดโรคใบด่าง${state.district ? ' ของ ' + sc : ''}`;
     else {
       head = `<b>${sc}</b> ระบาด <b>${U.fmt(a.cmd)}</b> ไร่ = <b>${U.pct(a.cmdPct)}</b> ของพื้นที่ปลูก ${status(a.cmdSeverity)}`;
       if (!state.district) {
@@ -602,7 +602,7 @@ KPP.App = (function () {
     const parts = ['<a data-crumb="prov">จ.กำแพงเพชร</a>'];
     if (state.district) parts.push(state.tambon ? `<a data-crumb="dist">อ.${U.esc(DA.D.dByCode[state.district].name)}</a>` : `<b>อ.${U.esc(DA.D.dByCode[state.district].name)}</b>`);
     if (state.tambon) parts.push(`<b>ต.${U.esc(DA.D.tambons[state.tambon].name)}</b>`);
-    $('crumb').innerHTML = '📍 ' + parts.join(' › ') + ` <span class="hint" style="display:inline;margin:0">· ปี ${state.year}</span>`;
+    $('crumb').innerHTML = '📍 ' + parts.join(' › ') + ` <span class="hint" style="display:inline;margin:0">· ${DA.yearLabel(state.year)}</span>`;
   }
 
   /* ---------- side panel modules ---------- */
@@ -614,7 +614,7 @@ KPP.App = (function () {
       tabs: [
         { id: 'exec', label: '⭐ สรุปผู้บริหาร', html: execHtml },
         { id: 'sum', label: 'บทสรุป', html: () => summaryHtml() },
-        { id: 'ov', label: 'กราฟภาพรวม', html: () => card2('เปรียบเทียบรายพื้นที่', `<span class="sub">${state.district ? 'รายตำบล' : 'รายอำเภอ'} · ปี ${state.year} · ไร่</span>`, '<div class="chart-legend" id="cmpLegend"></div><div class="chart-box tall"><canvas id="chCompare"></canvas></div>')
+        { id: 'ov', label: 'กราฟภาพรวม', html: () => card2('เปรียบเทียบรายพื้นที่', `<span class="sub">${state.district ? 'รายตำบล' : 'รายอำเภอ'} · ฤดู ${DA.season(state.year)} · ไร่</span>`, '<div class="chart-legend" id="cmpLegend"></div><div class="chart-box tall"><canvas id="chCompare"></canvas></div>')
             + card2('พื้นที่ระบาดใบด่างตามอายุพืช', srcBadge('REPORT'), '<div class="chart-legend" id="ageLegend"></div><div class="chart-box"><canvas id="chDonut"></canvas></div><p class="note" id="ageSub"></p>')
             + card2('พันธุ์ที่ปลูก (ทะเบียน 2569)', srcBadge('PARCEL'), '<div class="chart-legend" id="varLegend"></div><div class="chart-box"><canvas id="chVariety"></canvas></div>')
             + card2('แนวโน้มพื้นที่และผลผลิต (สถิติทางการ + ทะเบียน 2569)', '<span class="sub" id="trendSub"></span>', `<div class="grid2 tight trend-pair"><div><div class="mini-h">ผลผลิตเฉลี่ย (กก./ไร่)</div><div class="chart-box short"><canvas id="chTrendYield"></canvas></div></div><div><div class="mini-h">พื้นที่ปลูก (ไร่) · เส้นประ = ทะเบียนเกษตรกร 2569</div><div class="chart-box short"><canvas id="chTrendCmd"></canvas></div></div></div>`),
@@ -627,7 +627,12 @@ KPP.App = (function () {
     },
     prod: {
       tabs: [
-        { id: 'dash', label: 'แดชบอร์ดการผลิต', html: prodDashHtml, after: () => CH.prod(state, prodSeries(state.district), prodCal(state.district)) },
+        { id: 'dash', label: 'แดชบอร์ดการผลิต', html: prodDashHtml, after: () => {
+            const ser = prodSeries(state.district), off = offOf(ser), gap = ser.filter((r) => r.missing).map((r) => r.season), e = ser.find((r) => r.reg), n = document.getElementById('prodTrendNote');
+            if (n) n.textContent = `ฤดู ${off[0].season}–${off[off.length - 1].season} สถิติทางการ (${state.district ? 'รายอำเภอ' : 'ทั้งจังหวัด สศก.'})${gap.length ? ` · ฤดู ${gap.join(', ')} ยังไม่มีสถิติ (เว้นช่อง)` : ''}${e ? ` · ฤดู ${e.season} = พื้นที่ขึ้นทะเบียนเกษตรกร (คนละนิยาม ไม่ต่อเส้น) และผลผลิตประมาณการ (พื้นที่คงเหลือ × ผลผลิตเฉลี่ยต่อไร่ 3 ฤดูล่าสุด)` : ''}`;
+            CH.prod(state, ser, prodCal(state.district));
+          } },
+        { id: 'why', label: 'เพราะอะไร', html: whyHtml, after: () => { const w = whyPick(state.district).w; if (w && !state.tambon) CH.why(w); } },
         { id: 'tbl', label: 'ตารางรายอำเภอ', html: prodTableHtml },
         { id: 'price', label: 'ราคา & มูลค่า', html: prodPriceHtml }
       ]
@@ -698,7 +703,7 @@ KPP.App = (function () {
     if (g && g.replant > 0) dec.push(`<b>ทดแทนพันธุ์:</b> ต้องปลูกพันธุ์ต้านทาน/ทนทานทดแทนในพื้นที่ระบาดอีก <b>${U.fmt(Math.max(0, g.replant - dn.lo))}</b> ไร่ (ต้นพันธุ์ ≈ ${U.fmtCompact(Math.max(0, g.replant - dn.lo) * C.CMD_GOAL.stalksPerRai)} ลำ)`);
     if (top.length) dec.push(`<b>เร่งควบคุมโรค:</b> ${top.slice(0, 3).map((r) => U.esc(r.name)).join(' · ')}`);
     if (U.isNum(a.regGap) && a.regGap > 0) dec.push(`<b>ทะเบียนเกษตรกร:</b> ยังไม่ขึ้นทะเบียน ${U.fmt(a.regGap)} ไร่ — เร่งขึ้นทะเบียนเพื่อให้ข้อมูลครอบคลุม`);
-    return card2(`สรุปผู้บริหาร · ${scope} · ปี ${S.year}`, srcBadge('REPORT'), `<div class="goal-grid exec-grid">${tiles}</div>`)
+    return card2(`สรุปผู้บริหาร · ${scope} · ฤดู ${DA.season(S.year)}`, srcBadge('REPORT'), `<div class="goal-grid exec-grid">${tiles}</div>`)
       + card2('5 · พื้นที่เสี่ยงสูงสุด 5 อันดับ', srcBadge('MODEL'), topHtml)
       + card2('สิ่งที่ต้องตัดสินใจ', '', `<ul class="exec-dec">${dec.map((x) => '<li>' + x + '</li>').join('')}</ul><p class="hint">รายละเอียดเพิ่มเติม: แท็บ "บทสรุป" (3 หัวข้อ) · เมนู "การจัดการโรคใบด่าง" (เป้าหมาย 30%) · "สถานการณ์การผลิต"</p>`);
   }
@@ -722,7 +727,7 @@ KPP.App = (function () {
     const ly = lastOfficialYear(), o = DA.agg(ly, fl), o0 = DA.agg(C.YEARS[0], fl);
     if (nz(o.production)) {
       const ch = U.safeDiv(o.production - (o0.production || 0), o0.production);
-      p.push(li(`ผลผลิตปี ${ly} <b>${U.fmt(o.production)}</b> ตัน ผลผลิตเฉลี่ย <b>${U.fmt(o.yield)}</b> กก./ไร่${U.isNum(ch) && ly !== C.YEARS[0] ? ` (${ch >= 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${U.pct(Math.abs(ch))} จากปี ${C.YEARS[0]})` : ''} ${badge('OFFICIAL')} <span class="hint-i">ปี 2568–2569 ยังไม่มีสถิติผลผลิตทางการ</span>`));
+      p.push(li(`ผลผลิตฤดู ${DA.season(ly)} <b>${U.fmt(o.production)}</b> ตัน ผลผลิตเฉลี่ย <b>${U.fmt(o.yield)}</b> กก./ไร่${U.isNum(ch) && ly !== C.YEARS[0] ? ` (${ch >= 0 ? 'เพิ่มขึ้น' : 'ลดลง'} ${U.pct(Math.abs(ch))} จากฤดู ${DA.season(C.YEARS[0])})` : ''} ${badge('OFFICIAL')} <span class="hint-i">ฤดู ${CASSAVA.officialSeason(ly + 1)} เป็นต้นไปยังไม่มีสถิติผลผลิตทางการ</span>`));
     }
     if (S.year === 2569 && nz(a.regPlanted)) {
       const vb = DA.varietyBreakdown(fl), tot = vb.reduce((s, v) => s + v.rai, 0);
@@ -746,7 +751,7 @@ KPP.App = (function () {
         if (hi.length) dz.push(li(`อำเภอระบาดระดับสูง–วิกฤต (≥ 15%): ${names(hi, (u) => U.pct(u.cmdPct))}`));
       }
       if (U.isNum(a.cmdIndex)) dz.push(li(`ดัชนีความเร่งด่วนจัดการโรคใบด่าง <b>${a.cmdIndex}</b>/100 ${status(a.cmdLevel)} · พันธุ์อ่อนแอ ${U.pct(a.susceptiblePct)} · ทั่วไป ${U.pct(a.generalPct)} · ต้านทาน+ทนทาน ${U.pct(a.resistPct)} ${badge('MODEL')}`));
-    } else dz.push(li(S.year === 2569 ? 'โรคใบด่าง: รายงานระบาดมีเฉพาะระดับอำเภอ ยังไม่มีผลสำรวจรายตำบล' : `โรคใบด่าง: ไม่มีรายงานในปี ${S.year}`));
+    } else dz.push(li(S.year === 2569 ? 'โรคใบด่าง: รายงานระบาดมีเฉพาะระดับอำเภอ ยังไม่มีผลสำรวจรายตำบล' : `โรคใบด่าง: ไม่มีรายงานในฤดู ${DA.season(S.year)}`));
     if (U.isNum(a.rrIndex)) dz.push(li(`โรครากเน่าโคนเน่า: ดัชนีความเสี่ยง <b>${a.rrIndex}</b>/100 ${status(a.rrLevel)} · แปลงเสี่ยงสูง ${U.fmt(a.rrHigh)} ไร่ (${U.pct(a.rrHighPct)}) ${badge('MODEL')}`));
     if (U.isNum(a.soilPoorPct)) so.push(li(`พื้นที่ขึ้นทะเบียนอยู่บนดินเหมาะสมน้อย/ไม่เหมาะสม (S3+N) <b>${U.pct(a.soilPoorPct)}</b> · S3 ${U.fmt(a.soil_S3)} ไร่ · N ${U.fmt(a.soil_N)} ไร่ ${badge('LDD')}`));
     const Tt = TR();
@@ -778,7 +783,7 @@ KPP.App = (function () {
     const sec = (n, icon, title, body) => `<section class="sum-sec"><h3><span class="sum-n">${n}</span>${icon} ${title}</h3>${body}</section>`;
     const sub = (t, items) => (items.length ? `<h4>${t}</h4><ul>${items.join('')}</ul>` : '');
     return `<div class="summary">
-      <div class="sum-head"><b>บทสรุปสถานการณ์มันสำปะหลัง ${U.esc(scope)} ปีเพาะปลูก ${S.year}</b><span class="hint-i">${U.esc(C.PURPOSE || '')}</span></div>
+      <div class="sum-head"><b>บทสรุปสถานการณ์มันสำปะหลัง ${U.esc(scope)} · ${DA.yearLabel(S.year)}</b><span class="hint-i">${U.esc(C.PURPOSE || '')}</span></div>
       ${sec(1, '🌱', 'ข้อมูลการผลิต / การเพาะปลูก', `<ul>${p.join('') || li('ไม่มีข้อมูลในพื้นที่/ปีที่เลือก')}</ul>`)}
       ${sec(2, '⚠️', 'สถานการณ์ปัญหา / ผลกระทบ', sub('2.1 โรคพืช', dz) + sub('2.2 ดิน', so) + sub('2.3 น้ำ (น้ำท่วมซ้ำซาก / ฝนแล้ง)', wa))}
       ${sec(3, '🎯', 'แนวทางการพัฒนาส่งเสริมการเกษตร', `<ul>${g.join('')}</ul>${forReport ? '' : '<p class="hint">ดูลำดับความเร่งด่วนรายอำเภอในแท็บ "แผนปฏิบัติการ"</p>'}`)}
@@ -789,7 +794,7 @@ KPP.App = (function () {
   function riskTableHtml() {
     const rm = DA.riskMatrix(state.year, state.district);
     const uw = unitWord();
-    return card2(`ตารางวิเคราะห์พื้นที่เสี่ยงราย${uw} ปี ${state.year}`, '', `<p class="hint">คะแนนความเสี่ยง = 45% สัดส่วนระบาดใบด่าง + 25% การขาดพันธุ์ต้านทาน/ทนทาน + 30% สัดส่วนทับซ้อนน้ำท่วมซ้ำซาก · คลิกแถวเพื่อเจาะลึก</p>
+    return card2(`ตารางวิเคราะห์พื้นที่เสี่ยงราย${uw} ฤดู ${DA.season(state.year)}`, '', `<p class="hint">คะแนนความเสี่ยง = 45% สัดส่วนระบาดใบด่าง + 25% การขาดพันธุ์ต้านทาน/ทนทาน + 30% สัดส่วนทับซ้อนน้ำท่วมซ้ำซาก · คลิกแถวเพื่อเจาะลึก</p>
       <div class="table-wrap"><table class="risk" data-click><thead><tr><th>${uw}</th><th>พื้นที่ขึ้นทะเบียน (ไร่)</th><th>ใบด่าง* %</th><th>ต้านทาน+ทนทาน %</th><th>ทับซ้อนน้ำท่วม (ไร่)</th><th>เสี่ยงเก็บเกี่ยวก่อนกำหนด (ไร่)</th><th>ศจช. ใกล้สุด</th><th>คะแนน</th><th>ระดับ</th></tr></thead><tbody>${
       rm.map((r) => {
         const dim = state.risk !== 'all' && r.level.key !== state.risk;
@@ -826,7 +831,7 @@ KPP.App = (function () {
   }
   function provenanceHtml() {
     return `<div class="ins"><h4>ℹ️ ความน่าเชื่อถือของข้อมูล</h4><ul>
-      <li>${srcBadge('OFFICIAL')} พื้นที่/ผลผลิต 2565–2567 (ปี 2568 ยังไม่มีสถิติในระบบ จึงไม่แสดงค่า)</li>
+      <li>${srcBadge('OFFICIAL')} พื้นที่/ผลผลิตรายอำเภอ ฤดู ${DA.season(C.YEARS[0])}–${DA.season(lastOfficialYear())} · ${srcBadge('OAE')} ทั้งจังหวัด ${U.esc(window.KPP_OFFICIAL ? KPP_OFFICIAL.province[0].season + '–' + KPP_OFFICIAL.province[KPP_OFFICIAL.province.length - 1].season : '')} (ฤดูที่ยังไม่จบไม่แสดงค่า)</li>
       <li>${srcBadge('REGISTRY')} พื้นที่ปลูก 2569 จากทะเบียนเกษตรกรกลาง · ${srcBadge('PARCEL')} สัดส่วนพันธุ์/ชั้นดินจากผังแปลง ${U.fmt(DA.D.P.parcels)} แปลง</li>
       <li>${srcBadge('REPORT')} พื้นที่ระบาดใบด่างรายอำเภอ ${U.esc(DA.D.rep.cmd ? DA.D.rep.cmd.period : '')} — ระบบไม่ประมาณค่ารายตำบล</li>
       <li>${srcBadge('LDD')} ชั้นความเหมาะสมดิน: ตารางทางการรายอำเภอ + แผนที่ดิจิไทซ์ (คลาดเคลื่อนรวม 3–10%)</li>
@@ -877,7 +882,7 @@ KPP.App = (function () {
       ['ทะเบียนเกษตรกรกลาง', 'REGISTRY', 'พ.ย. 2569', 'รายเดือน หรือเมื่อปิดรอบการขึ้นทะเบียน', { k: 'good', t: 'ใช้งานได้' }],
       ['ผังแปลงเกษตรกรรมดิจิทัล', 'PARCEL', DA.D.P.asof || '–', 'ทุกรอบการผลิต', { k: 'good', t: 'ใช้งานได้' }],
       ['แปลงส่งเสริมพันธุ์ต้านทาน-ทนทาน', 'PROJECT', '22 พ.ย. 2569', 'เมื่อมีแปลงใหม่/ผลประเมิน', { k: 'good', t: 'ใช้งานได้' }],
-      ['สถิติการผลิต', 'OFFICIAL', 'ปี 2565–2567', 'รายปี (ขาดปี 2568)', { k: 'warning', t: 'ขาดปี 2568' }],
+      ['สถิติการผลิต', 'OFFICIAL', `ฤดู ${DA.season(C.YEARS[0])}–${DA.season(lastOfficialYear())}`, 'รายฤดู เมื่อ สศก. ประกาศ', { k: 'good', t: 'ใช้งานได้' }],
       ['ความเหมาะสมดิน', 'LDD', 'Agri-Map 2564', 'เมื่อ LDD ปรับปรุง', { k: 'good', t: 'ใช้งานได้' }],
       ['รายงานอุทกภัย', 'FLOOD', '2563–2569', 'รายปี', { k: 'good', t: 'ใช้งานได้' }],
       ['การสนับสนุนท่อนพันธุ์', 'SUPPORT', DA.D.rep.support ? DA.D.rep.support.records.length + ' รายการ' : '–', 'เมื่อมีการแจกพันธุ์ (เพิ่มแถวใน ทะเบียนการสนับสนุนพันธุ์.csv)', DA.D.rep.support ? { k: 'good', t: 'ใช้งานได้' } : { k: 'na', t: 'ไม่มีข้อมูล' }],
@@ -899,7 +904,7 @@ KPP.App = (function () {
   function cmdTableHtml() {
     const rows = DA.cmdMatrix(state.year, state.district);
     const uw = unitWord();
-    return card2(`ตารางการจัดการโรคใบด่างราย${uw} ปี ${state.year}`, srcBadge('MODEL'), `<p class="hint">ดัชนี (0–100) = 50 × สัดส่วนระบาดต่อพื้นที่ปลูก (เต็มที่ 30%) + 30 × สัดส่วนพันธุ์อ่อนแอ (ทั่วไปนับครึ่ง) + 20 × การขาดพันธุ์ต้านทาน/ทนทาน (เป้า 30%)</p>
+    return card2(`ตารางการจัดการโรคใบด่างราย${uw} ฤดู ${DA.season(state.year)}`, srcBadge('MODEL'), `<p class="hint">ดัชนี (0–100) = 50 × สัดส่วนระบาดต่อพื้นที่ปลูก (เต็มที่ 30%) + 30 × สัดส่วนพันธุ์อ่อนแอ (ทั่วไปนับครึ่ง) + 20 × การขาดพันธุ์ต้านทาน/ทนทาน (เป้า 30%)</p>
       <div class="table-wrap"><table class="risk" data-click><thead><tr><th>${uw}</th><th>พื้นที่ปลูก (ไร่)</th><th>ระบาด${state.district ? '*' : ''} (ไร่)</th><th>% ระบาด</th><th>ต้านทาน</th><th>ทนทาน</th><th>ทั่วไป</th><th>อ่อนแอ</th><th>ดัชนี</th><th>ระดับ</th></tr></thead><tbody>${
       rows.map((r) => {
         const dim = state.risk !== 'all' && r.cmdLevel.key !== state.risk;
@@ -1036,22 +1041,62 @@ KPP.App = (function () {
   }
 
   /* ---------- สถานการณ์การผลิต: สถิติทางการรายปี + ทะเบียน 2569 + ปฏิทินการผลิตจากผังแปลง + ราคา ---------- */
+  // แกนรายฤดู: สถิติทางการ (ทั้งจังหวัด = สศก. 17 ฤดู · รายอำเภอ = สถิติจังหวัด + สศก. 2567/68) แล้วเว้นช่องฤดูที่ไม่มี ต่อด้วยทะเบียนเกษตรกร (คนละนิยาม แยกชุด)
   function prodSeries(dcode) {
-    const yrs = Object.keys(DA.D.official).map(Number).sort((a, b) => a - b);
-    const out = yrs.map((y) => {
-      const rows = Object.entries(DA.D.official[y]).filter(([c]) => !dcode || c === dcode).map(([, r]) => r);
-      const s = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
-      const o = { year: y, planted: s('planted'), harvested: s('harvested'), production: s('production') };
-      o.yield = U.yieldKgPerRai(o.production, o.harvested);
-      return o;
-    });
-    const last3 = out.slice(-3), h3 = last3.reduce((a, r) => a + r.harvested, 0), p3 = last3.reduce((a, r) => a + r.production, 0);
+    const out = DA.trend({ district: dcode }).filter((x) => x.kind === 'official').map((x) => ({ year: x.year, season: x.season, src: x.src.prod || 'OFFICIAL',
+      planted: x.planted, harvested: x.harvested, production: x.production, yield: U.yieldKgPerRai(x.production, x.harvested) }));
+    const last3 = out.filter((r) => U.isNum(r.production) && r.harvested > 0).slice(-3), h3 = last3.reduce((a, r) => a + r.harvested, 0), p3 = last3.reduce((a, r) => a + r.production, 0);
     const ref = U.yieldKgPerRai(p3, h3), ymin = Math.min(...last3.map((r) => r.yield)), ymax = Math.max(...last3.map((r) => r.yield));
-    const reg = DA.D.rep.registry, rr = reg ? (dcode ? reg.districts[dcode] : reg.province) : null;
-    if (rr) out.push({ year: 2569, reg: true, est: true, planted: rr.rai, harvested: rr.remain, production: rr.remain * ref / 1000, yield: null,
-      prodLo: rr.remain * ymin / 1000, prodHi: rr.remain * ymax / 1000, refYield: ref, refYears: last3.map((r) => r.year) });
+    const reg = DA.D.rep.registry, rr = reg ? (dcode ? reg.districts[dcode] : reg.province) : null, ry = C.REGISTRY_YEARS[C.REGISTRY_YEARS.length - 1];
+    if (rr) out.push({ year: ry, season: DA.season(ry), reg: true, est: true, planted: rr.rai, harvested: rr.remain, production: rr.remain * ref / 1000, yield: null,
+      prodLo: rr.remain * ymin / 1000, prodHi: rr.remain * ymax / 1000, refYield: ref, refSeasons: last3.map((r) => r.season) });
+    return CASSAVA.fillGaps(out).map((x) => (x.missing ? { season: x.season, missing: true } : x));
+  }
+  const offOf = (ser) => ser.filter((r) => !r.reg && !r.missing && U.isNum(r.production));
+
+  /* ---------- เพราะอะไร: แยกผลต่างผลผลิตระหว่างสองฤดูติดกัน เป็น พื้นที่ปลูก · สัดส่วนเก็บเกี่ยว · ผลผลิตต่อไร่ (CASSAVA.explain รวมกันเท่าผลต่างพอดี) ---------- */
+  const full = (r) => r && r.planted > 0 && r.harvested > 0 && r.production > 0;
+  const eRow = (r) => ({ planted: r.planted, harvested: r.harvested, prod: r.production });
+  function whyPairs(dcode) {
+    const ser = prodSeries(dcode), out = [];
+    ser.forEach((b, i) => { const a = ser[i - 1]; if (i && !a.missing && !b.missing && !a.reg && !b.reg && full(a) && full(b)) out.push({ a, b, e: CASSAVA.explain(eRow(a), eRow(b)) }); });
     return out;
   }
+  const sg = (v) => (Math.round(v) < 0 ? '−' : '+') + U.fmt(Math.abs(Math.round(v)));
+  const WHY_K = [['planted', 'พื้นที่ปลูก'], ['harvest', 'สัดส่วนที่เก็บเกี่ยวได้'], ['yield', 'ผลผลิตต่อไร่']];
+  function whyPick(dcode) {
+    const ps = whyPairs(dcode);
+    return { ps, w: ps.find((x) => x.b.season === state.whyPair) || ps[ps.length - 1] };
+  }
+  function whyHtml() {
+    if (state.tambon) return lede('ระดับตำบลยังไม่มีสถิติพื้นที่และผลผลิตทางการ จึงแยกสาเหตุไม่ได้ — เลือกระดับอำเภอหรือทั้งจังหวัดเพื่อดูว่าผลผลิตเปลี่ยนเพราะพื้นที่ปลูกหรือผลผลิตต่อไร่');
+    const sc = state.district ? 'อ.' + U.esc(DA.D.dByCode[state.district].name) : 'ทั้งจังหวัด';
+    const { ps, w } = whyPick(state.district);
+    if (!w) return lede(`${sc} ยังไม่มีสองฤดูติดกันที่มีพื้นที่ปลูก พื้นที่เก็บเกี่ยว และผลผลิตครบ จึงแยกสาเหตุไม่ได้`);
+    const { a, b, e } = w, main = WHY_K.slice().sort((x, y) => Math.abs(e[y[0]]) - Math.abs(e[x[0]]))[0];
+    const dir = (v) => (v < 0 ? 'ลดลง' : 'เพิ่มขึ้น');
+    const pctA = (r) => U.pct(r.harvested / r.planted, 1);
+    const sel = `<select id="whyPair" aria-label="เลือกคู่ฤดูที่เทียบ">${ps.map((x) => `<option value="${x.b.season}"${x === w ? ' selected' : ''}>${x.a.season} → ${x.b.season}</option>`).join('')}</select>`;
+    const rows = [['พื้นที่ปลูก (ไร่)', U.fmt(a.planted), U.fmt(b.planted), e.planted], ['สัดส่วนที่เก็บเกี่ยวได้', pctA(a), pctA(b), e.harvest], ['ผลผลิตต่อไร่ (กก./ไร่)', U.fmt(a.yield), U.fmt(b.yield), e.yield]];
+    const src = (C.SOURCES[b.src] || C.SOURCES.OFFICIAL).label;
+    let dist = '';
+    if (!state.district) {
+      const ya = a.year, yb = b.year, dr = DA.D.districts.map((d) => { const ra = (DA.D.official[ya] || {})[d.code], rb = (DA.D.official[yb] || {})[d.code];
+        if (!full(ra) || !full(rb)) return null; const x = CASSAVA.explain(eRow(ra), eRow(rb)); return { code: d.code, name: d.name, x, main: WHY_K.slice().sort((p, q) => Math.abs(x[q[0]]) - Math.abs(x[p[0]]))[0][1] }; })
+        .filter(Boolean).sort((p, q) => p.x.change - q.x.change);
+      if (dr.length) dist = more('whyDist', `แยกสาเหตุรายอำเภอ ${a.season} → ${b.season} (คลิกอำเภอเพื่อดูรายละเอียด)`, `<div class="table-wrap"><table class="risk slim" data-click><thead><tr><th>อำเภอ</th><th>ผลผลิตเปลี่ยน (ตัน)</th><th>จากพื้นที่ปลูก</th><th>จากสัดส่วนเก็บเกี่ยว</th><th>จากผลผลิตต่อไร่</th><th>สาเหตุหลัก</th></tr></thead><tbody>${
+        dr.map((r) => `<tr data-code="${r.code}"><td>${U.esc(r.name)}</td><td><b>${sg(r.x.change)}</b></td><td>${sg(r.x.planted)}</td><td>${sg(r.x.harvest)}</td><td>${sg(r.x.yield)}</td><td>${r.main}</td></tr>`).join('')}</tbody></table></div>
+        <p class="note">ตัวเลขรายอำเภอมาจากสถิติรายอำเภอ ส่วนแถบด้านบนใช้ยอดทั้งจังหวัดของ ${U.esc(src)} ผลรวมรายอำเภอจึงอาจต่างจากยอดจังหวัดเล็กน้อยในฤดูที่พื้นที่ปลูกสองแหล่งไม่เท่ากัน</p>`);
+    }
+    return lede(`${sc} ฤดู ${b.season} ผลผลิต <b>${U.fmt(b.production)}</b> ตัน ${dir(e.change)} <b>${U.fmt(Math.abs(e.change))}</b> ตัน (${U.pct(Math.abs(e.change) / a.production, 1)}) จากฤดู ${a.season} — สาเหตุหลักคือ<b>${main[1]}</b>${dir(e[main[0]])}`)
+      + card2(`ผลผลิตเปลี่ยนเพราะอะไร · ${a.season} → ${b.season}`, `<span class="sub">${sel}</span>`, `<div class="why-sum"><div><span>ผลผลิตเปลี่ยนรวม</span><b>${sg(e.change)} ตัน</b></div>${WHY_K.map(([k, l]) => `<div><span>จาก${l}</span><b class="${e[k] < 0 ? 'down' : 'up'}">${sg(e[k])} ตัน</b></div>`).join('')}</div>
+        <div class="chart-box short"><canvas id="chWhy"></canvas></div>
+        <p class="note">แยกผลต่างเป็นสามส่วนที่รวมกันเท่าผลต่างพอดี (ตัน): ถ้าส่วนอื่นคงเดิม ผลผลิตจะเปลี่ยนเท่าไรเพราะส่วนนั้น · ที่มา ${U.esc(src)} · สถิติทางการที่จบฤดูแล้วเท่านั้น</p>`)
+      + more('whyCalc', 'ตัวเลขของสองฤดู', `<div class="table-wrap"><table class="risk slim"><thead><tr><th>ส่วน</th><th>${a.season}</th><th>${b.season}</th><th>ผลต่อผลผลิต (ตัน)</th></tr></thead><tbody>${
+        rows.map(([l, x, y, v]) => `<tr><td class="l">${l}</td><td>${x}</td><td>${y}</td><td><b>${sg(v)}</b></td></tr>`).join('')}<tr><td class="l"><b>ผลผลิต (ตัน)</b></td><td>${U.fmt(a.production)}</td><td>${U.fmt(b.production)}</td><td><b>${sg(e.change)}</b></td></tr></tbody></table></div>`)
+      + dist;
+  }
+
   function prodCal(dcode) {
     const T = TR(); if (!T || !T.harvest_month) return null;
     const yrs = Object.keys(T.years).map(Number).filter((y) => T.years[y].comparable).sort();
@@ -1069,56 +1114,57 @@ KPP.App = (function () {
   const thDate = (iso) => (iso ? new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 
   function prodKPIs() {
-    const ser = prodSeries(state.district), off = ser.filter((r) => !r.reg), L = off[off.length - 1], Pv = off[off.length - 2];
+    const ser = prodSeries(state.district), off = offOf(ser), L = off[off.length - 1], Pv = off[off.length - 2];
     const e = ser.find((r) => r.reg), pr = latestPrice(), cal = prodCal(state.district);
-    const d = (a, b) => (U.isNum(a) && U.isNum(b) && b ? `${dpct((a - b) / b)} จากปี ${Pv.year}` : '');
+    const adj = Pv && CASSAVA.seasonStart(L.season) - CASSAVA.seasonStart(Pv.season) === 1;   // เทียบเฉพาะฤดูที่ติดกัน
+    const d = (a, b) => (adj && U.isNum(a) && U.isNum(b) && b ? `${dpct((a - b) / b)} จากฤดู ${Pv.season}` : '');
     const mean = off.reduce((a, r) => a + (r.yield || 0), 0) / off.length;
     const tons = (v, ref = v) => (ref >= 1e6 ? (v / 1e6).toFixed(2) : U.fmt(v));
-    return card({ accent: 'var(--brand)', label: `พื้นที่ปลูก ปี ${L.year}`, value: U.fmt(L.planted), unit: 'ไร่', sub: d(L.planted, Pv.planted),
-      info: li(`พื้นที่เก็บเกี่ยว ${U.fmt(L.harvested)} ไร่`, `ปีก่อน (${Pv.year}) ปลูก ${U.fmt(Pv.planted)} ไร่`), src: 'OFFICIAL' })
-      + card({ accent: 'var(--gold)', label: `ผลผลิต ปี ${L.year}`, value: U.fmt(L.production), unit: 'ตัน', sub: d(L.production, Pv.production),
-        info: li(`ปีก่อน (${Pv.year}) ${U.fmt(Pv.production)} ตัน`), src: 'OFFICIAL' })
+    return card({ accent: 'var(--brand)', label: `พื้นที่ปลูก ฤดู ${L.season}`, value: U.fmt(L.planted), unit: 'ไร่', sub: d(L.planted, Pv.planted),
+      info: li(`พื้นที่เก็บเกี่ยว ${U.fmt(L.harvested)} ไร่`, `ฤดูก่อน (${Pv.season}) ปลูก ${U.fmt(Pv.planted)} ไร่`), src: L.src })
+      + card({ accent: 'var(--gold)', label: `ผลผลิต ฤดู ${L.season}`, value: U.fmt(L.production), unit: 'ตัน', sub: d(L.production, Pv.production),
+        info: li(`ฤดูก่อน (${Pv.season}) ${U.fmt(Pv.production)} ตัน`, 'ดูสาเหตุที่เปลี่ยนได้ที่แท็บ "เพราะอะไร"'), src: L.src })
       + card({ accent: '#1a7f37', label: 'ผลผลิตต่อไร่', value: U.fmt(L.yield), unit: 'กก./ไร่', sub: d(L.yield, Pv.yield),
-        info: li(`ค่าเฉลี่ย ${off.length} ปี ${U.fmt(mean)} กก./ไร่`, 'ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว'), src: 'OFFICIAL' })
+        info: li(`ค่าเฉลี่ย ${off.length} ฤดู (${off[0].season}–${L.season}) ${U.fmt(mean)} กก./ไร่`, 'ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว'), src: L.src })
       + (pr ? card({ accent: '#6250d6', label: 'ราคาหัวมันสด', value: pr.price.toFixed(2), unit: 'บาท/กก.', sub: `ณ ${thDate(pr.date)}`,
-        info: li(`พื้นที่: ${U.esc(pr.place)}`, `ถ้าขายผลผลิตปี ${L.year} ทั้งหมดที่ราคานี้ ≈ ${U.fmtCompact(L.production * 1000 * pr.price)} บาท`), src: 'PRICE' }) : '')
-      + (e ? card({ accent: '#2a78d6', label: 'ประมาณการผลผลิต 2569', value: tons(e.production), unit: e.production >= 1e6 ? 'ล้านตัน' : 'ตัน', chip: kchip('warn', 'ค่าประมาณ'),
+        info: li(`พื้นที่: ${U.esc(pr.place)}`, `ถ้าขายผลผลิตฤดู ${L.season} ทั้งหมดที่ราคานี้ ≈ ${U.fmtCompact(L.production * 1000 * pr.price)} บาท`), src: 'PRICE' }) : '')
+      + (e ? card({ accent: '#2a78d6', label: `ประมาณการผลผลิต ฤดู ${e.season}`, value: tons(e.production), unit: e.production >= 1e6 ? 'ล้านตัน' : 'ตัน', chip: kchip('warn', 'ค่าประมาณ'),
         sub: `ช่วง ${tons(e.prodLo, e.production)}–${tons(e.prodHi, e.production)} ${e.production >= 1e6 ? 'ล้านตัน' : 'ตัน'}`,
-        info: li(`พื้นที่คงเหลือที่ขึ้นทะเบียน ${U.fmt(e.harvested)} ไร่ × ผลผลิตเฉลี่ย ${U.fmt(e.refYield)} กก./ไร่ (ปี ${e.refYears.join('–')})`,
-          'คิดจากทะเบียนเกษตรกรที่ยังขึ้นทะเบียนไม่ครบ จึงต่ำกว่าผลผลิตจริง ไม่ควรเทียบกับสถิติทางการของปีก่อน'), src: 'PROJECTED' }) : '')
+        info: li(`พื้นที่คงเหลือที่ขึ้นทะเบียน ${U.fmt(e.harvested)} ไร่ × ผลผลิตเฉลี่ย ${U.fmt(e.refYield)} กก./ไร่ (ฤดู ${e.refSeasons[0]}–${e.refSeasons[e.refSeasons.length - 1]})`,
+          'คิดจากทะเบียนเกษตรกรที่ยังขึ้นทะเบียนไม่ครบ จึงต่ำกว่าผลผลิตจริง ไม่ควรเทียบกับสถิติทางการของฤดูก่อน'), src: 'PROJECTED' }) : '')
       + (cal ? card({ accent: '#0f766e', label: 'ช่วงปลูก → ช่วงเก็บเกี่ยว', value: MON[cal.plantPeak] + ' → ' + MON[cal.harvPeak], unit: '', sub: `อายุเก็บเกี่ยวกลาง ${cal.median} เดือน`,
         info: li(`ปลูกมากที่สุดเดือน ${MON[cal.plantPeak]} (${cal.plant[cal.plantPeak].toFixed(0)}% ของพื้นที่)`, `เก็บเกี่ยวมากที่สุดเดือน ${MON[cal.harvPeak]} (${cal.harvest[cal.harvPeak].toFixed(0)}%)`, `จากผังแปลงปี ${cal.year}`), src: 'PARCELALL' }) : '');
   }
 
   function prodDashHtml() {
     const cal = prodCal(state.district);
-    return card2(`พื้นที่ปลูก ผลผลิต ${state.district ? '· อ.' + U.esc(DA.D.dByCode[state.district].name) : '· จ.กำแพงเพชร'}`, srcBadge('OFFICIAL'), '<div class="chart-legend" id="prodTrendLegend"></div><div class="chart-box tall"><canvas id="chProdTrend"></canvas></div><p class="note">ปี 2558–2567 สถิติทางการ · ปี 2568 ยังไม่มีสถิติ · ปี 2569 พื้นที่ขึ้นทะเบียนเกษตรกร และผลผลิตประมาณการ (พื้นที่คงเหลือ × ผลผลิตเฉลี่ยต่อไร่ 3 ปีล่าสุด)</p>')
+    return card2(`พื้นที่ปลูก ผลผลิต ${state.district ? '· อ.' + U.esc(DA.D.dByCode[state.district].name) : '· จ.กำแพงเพชร'}`, srcBadge('OFFICIAL'), '<div class="chart-legend" id="prodTrendLegend"></div><div class="chart-box tall"><canvas id="chProdTrend"></canvas></div><p class="note" id="prodTrendNote"></p>')
       + card2('ผลผลิตต่อไร่ (กก./ไร่)', srcBadge('OFFICIAL'), '<div class="chart-box"><canvas id="chProdYield"></canvas></div><p class="note">ผลผลิตต่อไร่ = ผลผลิตรวม ÷ พื้นที่เก็บเกี่ยว × 1,000</p>')
       + (cal ? card2(`ปฏิทินการผลิต: ร้อยละการปลูก/เก็บเกี่ยวรายเดือน ปี ${cal.year}`, srcBadge('PARCELALL'), '<div class="chart-legend" id="prodCalLegend"></div><div class="chart-box"><canvas id="chProdCal"></canvas></div><p class="note">ถ่วงด้วยพื้นที่แปลงในผังแปลงดิจิทัล · เดือนเก็บเกี่ยวเป็นเดือนที่เกษตรกรแจ้งตอนขึ้นทะเบียน</p>')
         + card2(`อายุเก็บเกี่ยว (เดือน) · ค่ากลาง ${cal.median} เดือน`, srcBadge('PARCELALL'), '<div class="chart-box"><canvas id="chProdGrowth"></canvas></div><p class="note">อายุ = วันเก็บเกี่ยว − วันปลูก (ตัดค่าน้อยกว่า 5 หรือมากกว่า 24 เดือน) · อายุต่ำกว่า 8 เดือนแป้งต่ำ ควรเก็บเกี่ยวที่ 10–12 เดือน</p>') : '');
   }
   function prodTableHtml() {
-    const yrs = Object.keys(DA.D.official).map(Number).sort((a, b) => a - b), L = yrs[yrs.length - 1], F = yrs[0], n = L - F;
+    const yrs = Object.keys(DA.D.official).map(Number).sort((a, b) => a - b), L = yrs[yrs.length - 1], F = yrs[0], n = L - F, sL = DA.season(L), sF = DA.season(F), ry = C.REGISTRY_YEARS[C.REGISTRY_YEARS.length - 1];
     const reg = DA.D.rep.registry;
     const rows = DA.D.districts.map((d) => {
       const r = (DA.D.official[L] || {})[d.code] || {}, r0 = (DA.D.official[F] || {})[d.code] || {}, rp = (DA.D.official[L - 1] || {})[d.code] || {};
       return { code: d.code, name: d.name, planted: r.planted, harvested: r.harvested, production: r.production, yield: U.yieldKgPerRai(r.production, r.harvested),
         prevProd: rp.production, cagr: r0.production && r.production ? Math.pow(r.production / r0.production, 1 / n) - 1 : null, reg: reg && reg.districts[d.code] ? reg.districts[d.code].rai : null };
     }).sort((a, b) => (b.production || 0) - (a.production || 0));
-    const tot = rows.reduce((a, r) => a + (r.production || 0), 0);
-    return card2(`ข้อมูลการผลิตรายอำเภอ ปี ${L}`, srcBadge('OFFICIAL'), `<div class="table-wrap"><table class="risk" data-click><thead><tr><th>อำเภอ</th><th>พื้นที่ปลูก (ไร่)</th><th>เก็บเกี่ยว (ไร่)</th><th>ผลผลิต (ตัน)</th><th>สัดส่วน</th><th>ผลผลิตต่อไร่</th><th>เปลี่ยนจาก ${L - 1}</th><th>อัตราเติบโตเฉลี่ย ${F}–${L}</th><th>ขึ้นทะเบียน 2569 (ไร่)</th></tr></thead><tbody>${
+    const sum = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0), tot = sum('production'), srcL = [...new Set(rows.map((r) => ((DA.D.official[L] || {})[r.code] || {}).src || 'OFFICIAL'))].map((k) => C.SOURCES[k].label).join(' · ');
+    return card2(`ข้อมูลการผลิตรายอำเภอ ฤดู ${sL}`, srcBadge(((DA.D.official[L] || {})[rows[0].code] || {}).src || 'OFFICIAL'), `<div class="table-wrap"><table class="risk" data-click><thead><tr><th>อำเภอ</th><th>พื้นที่ปลูก (ไร่)</th><th>เก็บเกี่ยว (ไร่)</th><th>ผลผลิต (ตัน)</th><th>สัดส่วน</th><th>ผลผลิตต่อไร่</th><th>เปลี่ยนจาก ${DA.season(L - 1)}</th><th>อัตราเติบโตเฉลี่ย ${sF}–${sL}</th><th>ทะเบียน ${DA.season(ry)} (ไร่)</th></tr></thead><tbody>${
       rows.map((r) => `<tr data-code="${r.code}" class="${state.district === r.code ? 'sel' : ''}"><td>${U.esc(r.name)}</td><td>${U.fmt(r.planted)}</td><td>${U.fmt(r.harvested)}</td><td><b>${U.fmt(r.production)}</b></td><td>${U.pct(U.safeDiv(r.production, tot))}</td><td>${U.fmt(r.yield)}</td>
-        <td>${U.isNum(r.prevProd) && r.prevProd ? `<span class="delta ${r.production >= r.prevProd ? 'up' : 'down'}">${U.pct((r.production - r.prevProd) / r.prevProd)}</span>` : '–'}</td><td>${U.isNum(r.cagr) ? U.pct(r.cagr) + '/ปี' : '–'}</td><td>${U.fmt(r.reg)}</td></tr>`).join('')
-    }</tbody></table></div><p class="note">อัตราเติบโตเฉลี่ย (CAGR) = (ผลผลิตปี ${L} ÷ ผลผลิตปี ${F})^(1/${n}) − 1 · ที่มา: ${U.esc(C.SOURCES.OFFICIAL.note)}</p>`);
+        <td>${U.isNum(r.prevProd) && r.prevProd ? `<span class="delta ${r.production >= r.prevProd ? 'up' : 'down'}">${U.pct((r.production - r.prevProd) / r.prevProd)}</span>` : '–'}</td><td>${U.isNum(r.cagr) ? U.pct(r.cagr) + '/ฤดู' : '–'}</td><td>${U.fmt(r.reg)}</td></tr>`).join('')
+    }<tr class="total"><td><b>รวมทั้งจังหวัด</b></td><td><b>${U.fmt(sum('planted'))}</b></td><td><b>${U.fmt(sum('harvested'))}</b></td><td><b>${U.fmt(tot)}</b></td><td>100%</td><td>${U.fmt(U.yieldKgPerRai(tot, sum('harvested')))}</td><td></td><td></td><td>${U.fmt(sum('reg'))}</td></tr></tbody></table></div><p class="note">อัตราเติบโตเฉลี่ย (CAGR) = (ผลผลิตฤดู ${sL} ÷ ผลผลิตฤดู ${sF})^(1/${n}) − 1 · ทะเบียนเกษตรกรเป็นคนละนิยามและคนละฤดู ใช้ดูประกอบเท่านั้น · ที่มาฤดู ${sL}: ${U.esc(srcL)}</p>`);
   }
   function prodPriceHtml() {
     const ps = (C.PRICES || []).slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    const all = prodSeries(state.district), ser = all.filter((r) => !r.reg), L = ser[ser.length - 1], e = all.find((r) => r.reg), pr = ps[0];
+    const all = prodSeries(state.district), ser = offOf(all), L = ser[ser.length - 1], e = all.find((r) => r.reg), pr = ps[0];
     return card2('ราคาและมูลค่าผลผลิต', srcBadge('PRICE'), `
       ${pr ? `<div class="goal-grid">
         <div><span>ราคาล่าสุด (${thDate(pr.date)})</span><b>${pr.price.toFixed(2)}</b> บาท/กก. <small>${U.esc(pr.kind)} · ${U.esc(pr.place)}</small></div>
-        <div><span>มูลค่าผลผลิตปี ${L.year} (ราคานี้)</span><b>${U.fmtCompact(L.production * 1000 * pr.price)}</b> บาท <small>${U.fmt(L.production)} ตัน</small></div>
-        ${e ? `<div><span>มูลค่าประมาณการปี 2569</span><b>${U.fmtCompact(e.production * 1000 * pr.price)}</b> บาท <small>ช่วง ${U.fmtCompact(e.prodLo * 1000 * pr.price)}–${U.fmtCompact(e.prodHi * 1000 * pr.price)} บาท</small></div>` : ''}
+        <div><span>มูลค่าผลผลิตฤดู ${L.season} (ราคานี้)</span><b>${U.fmtCompact(L.production * 1000 * pr.price)}</b> บาท <small>${U.fmt(L.production)} ตัน</small></div>
+        ${e ? `<div><span>มูลค่าประมาณการ ฤดู ${e.season}</span><b>${U.fmtCompact(e.production * 1000 * pr.price)}</b> บาท <small>ช่วง ${U.fmtCompact(e.prodLo * 1000 * pr.price)}–${U.fmtCompact(e.prodHi * 1000 * pr.price)} บาท</small></div>` : ''}
       </div>` : '<p class="hint">ยังไม่มีข้อมูลราคา</p>'}
       <div class="table-wrap"><table class="risk"><thead><tr><th>วันที่</th><th>พื้นที่</th><th>ชนิดราคา</th><th>บาท/กก.</th><th>แหล่งที่มา</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${thDate(p.date)}</td><td class="l">${U.esc(p.place)}</td><td class="l">${U.esc(p.kind)}</td><td><b>${p.price.toFixed(2)}</b></td><td class="l"><a href="${U.esc(p.url)}" target="_blank" rel="noopener">${U.esc(p.src)}</a></td></tr>`).join('')}</tbody></table></div>
       <p class="note">มูลค่าคำนวณจากราคาจุดเดียว ใช้เพื่อประมาณขนาดเศรษฐกิจเท่านั้น · ราคาหัวมันขึ้นกับเปอร์เซ็นต์แป้งและช่วงเวลา · ควรเพิ่มราคารายสัปดาห์จาก สศก./สำนักงานพาณิชย์จังหวัด (แก้ไขรายการที่ PRICES ใน js/config.js)</p>`);
@@ -1260,7 +1306,7 @@ KPP.App = (function () {
   /* ---------- Atlas & About ---------- */
   function openAtlas() {
     $('atlasModal').hidden = false;
-    $('atlasSub').textContent = `ปี ${state.year} · ${state.district ? 'อ.' + DA.D.dByCode[state.district].name + ' (รายตำบล)' : 'รายอำเภอ'}`;
+    $('atlasSub').textContent = `ฤดู ${DA.season(state.year)} · ${state.district ? 'อ.' + DA.D.dByCode[state.district].name + ' (รายตำบล)' : 'รายอำเภอ'}`;
     setTimeout(() => M.openAtlas($('atlasGrid'), { year: state.year, district: state.district, tambon: null }), 30);
   }
   /* ---------- หลักการคำนวณ (อ้างอิงสูตรตามที่ใช้ในโค้ดจริง: js/data.js, js/app.js) ---------- */
@@ -1316,7 +1362,7 @@ KPP.App = (function () {
     const R = DA.D.rep, rows = [
       ['ทะเบียนเกษตรกรผู้ปลูกมันสำปะหลัง', 'REGISTRY', 'ตำบล', 'ปีเพาะปลูก 2569', 'data/reports.js (registry)'],
       ['รายงานการระบาดโรคใบด่าง', 'REPORT', 'อำเภอ', R.cmd ? R.cmd.period : '–', 'data/reports.js (cmd, cmd_history)'],
-      ['สถิติการปลูกพืช (พื้นที่ ผลผลิต)', 'OFFICIAL', 'อำเภอ', 'ปี ' + Object.keys(DA.D.official).join(', '), 'data/stats.js'],
+      ['สถิติการปลูกพืช (พื้นที่ ผลผลิต)', 'OFFICIAL', 'อำเภอ', 'ฤดู ' + Object.keys(DA.D.official).map((y) => DA.season(y)).join(', '), 'data/stats.js + data/official.js'],
       ['ผังแปลงเกษตรกรรมดิจิทัล (ปีล่าสุด)', 'PARCEL', 'แปลง → เผยแพร่เป็นกริด 1 กม.', 'ปีเพาะปลูก 2569', 'data/parcels.js'],
       ['ผังแปลงเกษตรกรรมดิจิทัล (หลายปี)', 'PARCELALL', 'แปลง (สรุปสถิติ)', window.KPP_TRENDS ? 'ปี ' + Object.keys(window.KPP_TRENDS.years).join(', ') : '–', 'data/parcel_trends.js'],
       ['แปลงส่งเสริมพันธุ์ต้านทาน-ทนทาน', 'PROJECT', 'ตำบล', '2569', 'data/reports.js (resist_plots)'],
@@ -1392,6 +1438,7 @@ KPP.App = (function () {
     $('sideTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
     // จำสถานะส่วนพับเก็บ (toggle ไม่ bubble จึงฟังแบบ capture)
     $('sideBody').addEventListener('toggle', (e) => { const d = e.target; if (d && d.matches && d.matches('details[data-k]')) { if (d.open) OPEN.add(d.dataset.k); else OPEN.delete(d.dataset.k); } }, true);
+    $('sideBody').addEventListener('change', (e) => { if (e.target.id === 'whyPair') { state.whyPair = e.target.value; renderSide(); } });
     $('sideBody').addEventListener('click', (e) => {
       if (e.target.closest('[data-pm-retry]')) { loadPlotMonitor(true); return; }
       const kt = e.target.closest('[data-ktoggle]');

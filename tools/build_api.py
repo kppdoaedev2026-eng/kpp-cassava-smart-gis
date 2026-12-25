@@ -30,7 +30,9 @@ def cfg(key):
 
 VERSION = cfg('VERSION')
 NOW = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S+07:00')
-geo, stats, rep, tr = load('geo.js'), load('stats.js'), load('reports.js'), load('parcel_trends.js')
+geo, stats, rep, tr, off = load('geo.js'), load('stats.js'), load('reports.js'), load('parcel_trends.js'), load('official.js')
+# ป้ายฤดูคำนวณไว้แล้วใน data/official.js ด้วย engine/season.js (node tools/build_official.js) ไม่เขียนสูตรซ้ำที่นี่
+SEASON = {int(y): s for y, s in (off or {}).get('labels', {}).get('official', {}).items()}
 dnames = {f['properties']['code']: f['properties']['name'] for f in geo['districts']['features']}
 tnames = {c: t['name'] for c, t in geo['tambon_index'].items()}
 files = {}
@@ -48,11 +50,26 @@ put('districts.json', {'districts': [{'code': c, 'name': n} for c, n in sorted(d
     'รหัสและชื่ออำเภอ/ตำบล (รหัสตามกรมการปกครอง)')
 
 if stats:
+    if not off:
+        raise SystemExit('ไม่มี data/official.js — รัน node tools/build_official.js ก่อน')
+    src = [dict(r, source=stats['source']) for r in stats['rows']] + list(off['districts'])
+    missing = sorted({r['year'] for r in src} - set(SEASON))
+    if missing:
+        raise SystemExit('ไม่มีป้ายฤดูของปี %s ใน data/official.js — รัน node tools/build_official.js ใหม่' % missing)
     rows = [{'year': r['year'], 'district_code': r['district_code'], 'district': r['district'],
              'planted_rai': r['planted'], 'harvested_rai': r['harvested'], 'production_ton': r['production'],
-             'yield_kg_per_rai': round(r['production'] / r['harvested'] * 1000, 1) if r['harvested'] else None} for r in stats['rows']]
-    put('production.json', {'unit_note': 'ปี พ.ศ. · พื้นที่ไร่ · ผลผลิตตัน · ผลผลิตต่อไร่ = ผลผลิต/พื้นที่เก็บเกี่ยว×1000', 'source': stats['source'], 'rows': rows},
-        'สถิติพื้นที่ปลูก/เก็บเกี่ยว/ผลผลิต/ผลผลิตต่อไร่ รายอำเภอ รายปี (สถิติทางการ)')
+             'yield_kg_per_rai': round(r['production'] / r['harvested'] * 1000, 1) if r['harvested'] else None,
+             'season': SEASON[r['year']], 'source': r['source']} for r in src]
+    put('production.json', {'unit_note': 'year = ปีสถิติ พ.ศ. (เดิม) · season = ฤดูเพาะปลูกที่ตรงกัน (สถิติปี Y = ฤดู (Y−1)/Y) · พื้นที่ไร่ · ผลผลิตตัน · ผลผลิตต่อไร่ = ผลผลิต/พื้นที่เก็บเกี่ยว×1000',
+                            'source': stats['source'] + ' · ฤดู 2567/68: ' + off['districts_source'], 'rows': rows},
+        'สถิติพื้นที่ปลูก/เก็บเกี่ยว/ผลผลิต/ผลผลิตต่อไร่ รายอำเภอ รายฤดู (สถิติทางการ)')
+
+if off:
+    put('province.json', {'unit_note': 'season = ฤดูเพาะปลูก · พื้นที่ไร่ · ผลผลิตตัน · ค่า null = ไม่มีในชุดที่รวบรวม · เฉพาะฤดูที่จบแล้ว',
+                          'source': off['province_source'], 'source_url': off['province_url'],
+                          'rows': [{'season': r['season'], 'planted_rai': r['planted'], 'harvested_rai': r['harvested'], 'production_ton': r['prod'],
+                                    'yield_kg_per_rai': round(r['prod'] / r['harvested'] * 1000, 1) if r['harvested'] else None} for r in off['province']]},
+        'พื้นที่ปลูก/เก็บเกี่ยว/ผลผลิต ทั้งจังหวัด รายฤดู (สศก.)')
 
 if rep:
     if rep.get('registry'):

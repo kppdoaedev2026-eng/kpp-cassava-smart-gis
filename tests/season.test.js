@@ -1,0 +1,39 @@
+// node tests/season.test.js
+const fs = require('fs'), path = require('path'), assert = require('assert'), C = require('../engine/season.js');
+const O = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/source/province_official.json'), 'utf8')).rows, by = Object.fromEntries(O.map(r => [r.season, r])), prod = O.map(r => r.prod);
+const S = {}; new Function('window', fs.readFileSync(path.join(__dirname, '../data/stats.js'), 'utf8'))(S);
+let n = 0; const t = (a, f) => { f(); n++; console.log('ผ่าน', a); }, near = (a, b, e) => assert(Math.abs(a - b) <= e, a + ' ไม่ใกล้ ' + b);
+t('ป้ายปี: สถิติ 2567 = 2566/67, ทะเบียน 2569 = 2569/70 ห่างกัน 3 ฤดู', () => { assert.equal(C.officialSeason(2567), '2566/67'); assert.equal(C.registrySeason(2569), '2569/70'); assert.equal(C.seasonStart('2569/70') - C.seasonStart('2566/67'), 3); assert.equal(C.officialSeason(2600), '2599/00'); assert.throws(() => C.seasonStart('2567/69')); });
+t('ฤดูที่ขาดต้องเว้นช่อง', () => { const r = C.fillGaps([{ season: '2566/67' }, { season: '2569/70' }]); assert.deepEqual(r.map(x => [x.season, !!x.missing]), [['2566/67', false], ['2567/68', true], ['2568/69', true], ['2569/70', false]]); assert.throws(() => C.fillGaps([{ season: '2566/67' }, { season: '2566/67' }]), /ซ้ำ/); });
+t('ข้อมูลจังหวัด 17 ฤดูต่อเนื่อง ค่าสำคัญตรง สศก.', () => { assert.equal(O.length, 17); assert(!C.fillGaps(O).some(r => r.missing)); assert.equal(by['2566/67'].prod, 2159618); assert.equal(by['2567/68'].prod, 1977653); });
+t('ยอดรวมอำเภอในระบบเดิม เทียบ สศก. ต่างไม่เกิน 1% ทุกฤดูที่มีคู่', () => { let k = 0; const g = {}; S.KPP_STATS.rows.forEach(r => g[r.year] = (g[r.year] || 0) + r.production); Object.keys(g).forEach(y => { const o = by[C.officialSeason(y)]; if (!o) return; k++; assert(Math.abs(g[y] / o.prod - 1) < 0.01, y + ' ' + g[y] + ' ' + o.prod); }); assert(k >= 9, k); });
+t('ทดสอบย้อนหลัง: ตรงกับที่คำนวณอิสระด้วย Python', () => { const b = C.backtest(prod, 5); [6.2, 6.8, 8.5, 8.0, 9.0].forEach((v, i) => near(b[i].err.last, v, .051)); [13.0, 18.6, 23.4, 29.1, 35.4].forEach((v, i) => near(b[i].err.trend, v, .051)); assert.deepEqual(b.map(r => r.n), [11, 10, 9, 8, 7]); });
+t('ห้ามเห็นอนาคต: แก้ค่าฤดูสุดท้ายแล้วคำทำนายก่อนหน้านั้นไม่เปลี่ยน', () => { const v = prod.slice(); v[16] *= 3; const f = x => C.METHODS.trend(x.slice(0, 16), 1); assert.equal(f(v), f(prod)); });
+t('เลือกวิธี: ชนะไม่ถึง 10% หรือทดสอบไม่ถึง 6 ครั้ง ให้ใช้ค่าฤดูล่าสุด', () => { assert.equal(C.choose({ n: 10, err: { last: 10, mean3: 9.5 } }), 'last'); assert.equal(C.choose({ n: 5, err: { last: 10, mean3: 1 } }), 'last'); assert.equal(C.choose({ n: 6, err: { last: 10, mean3: 8.9 } }), 'mean3'); });
+t('ขอบฉากทัศน์มาจากอดีต และข้อมูลน้อยต้องบอกว่าไม่พอ', () => { const s = C.spread(prod, 3); assert(s.enough && s.low < s.mid && s.mid < s.high && s.low > .5 && s.high < 2); assert.equal(C.spread([1, 2, 3], 1).enough, false); });
+t('ฉากทัศน์: ผลผลิตเท่ากับผลคูณเสมอ และเก็บเกี่ยวไม่เกินพื้นที่ปลูก', () => { const r = C.scenario({ planted: 1000, harvest: .97, yield: 3000 }, { planted: .9, harvest: 1.2 }); assert.equal(r.harvest, 1); near(r.prod, 2700, 1e-9); assert.throws(() => C.scenario({ planted: 1 })); });
+t('แยกสาเหตุ: สามส่วนรวมเท่าผลต่างพอดี', () => { const e = C.explain(by['2566/67'], by['2567/68']); assert.equal(e.change, 1977653 - 2159618); near(e.planted + e.harvest + e.yield, e.change, 1e-6); console.log('   2566/67→2567/68 ตัน:', Object.fromEntries(Object.entries(e).map(([k, v]) => [k, Math.round(v)]))); assert.throws(() => C.explain(by['2551/52'], by['2567/68'])); });
+t('ให้คะแนนถูกทั้งในและนอกช่วง', () => { const s = C.score({ prod: 110, lo: 90, hi: 120, last: 130 }, 100); near(s.error, 10, 1e-9); assert(s.inside && s.betterThanLast); assert(!C.score({ prod: 110, lo: 105, hi: 120, last: 100 }, 100).inside); });
+t('ข้อมูลมีช่องว่างหรือศูนย์ต้องหยุด', () => { assert.throws(() => C.backtest([1, null, 3])); assert.throws(() => C.spread([1, 0, 3], 1)); });
+t('ไฟล์ที่ขึ้น GitHub ไม่มีคาดการณ์ผลผลิตหรือเอกสารภายใน', () => { const g = fs.readFileSync(path.join(__dirname, '../.gitignore'), 'utf8'); assert(/^_private\/$/m.test(g) && /^\/CLAUDE\.md$/m.test(g)); const tr = require('child_process').execSync('git ls-files -co --exclude-standard', { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).split('\n'); assert(!tr.some(f => /^_private\/|^CLAUDE\.md$/.test(f))); });
+// ระยะ 1: ข้อมูลทางการที่หน้าเว็บและ API ใช้ ต้องตรงกับแหล่งใน data/source
+const loadJs = (f) => { const w = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))(w); return w; };
+const DC = fs.readFileSync(path.join(__dirname, '../data/source/district_official_2567_68.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(','));
+t('หน้าเว็บใช้ข้อมูลทางการชุดเดียวกับแหล่ง: จังหวัด 17 ฤดู และอำเภอ 2567/68 รวมเท่ายอดจังหวัด', () => {
+  const W = loadJs('data/official.js').KPP_OFFICIAL; assert(W, 'ไม่มี data/official.js');
+  assert.deepEqual(W.province.map(r => [r.season, r.planted, r.harvested, r.prod]), O.map(r => [r.season, r.planted, r.harvested, r.prod]));
+  const d = W.districts.filter(r => r.season === '2567/68'); assert.equal(d.length, 11);
+  assert.deepEqual(d.map(r => [r.district_code, r.planted, r.harvested, r.production]), DC.map(r => [r[1], +r[3], +r[4], +r[5]]));
+  ['planted', 'harvested'].forEach(k => assert.equal(d.reduce((s, r) => s + r[k], 0), by['2567/68'][k], k));
+  assert.equal(d.reduce((s, r) => s + r.production, 0), 1977653);
+  d.forEach(r => assert.equal(r.year, 2568)); // รหัสปีภายใน: สถิติปี 2568 = ฤดู 2567/68
+  Object.entries(W.labels.official).forEach(([y, s]) => assert.equal(s, C.officialSeason(+y))); Object.entries(W.labels.registry).forEach(([y, s]) => assert.equal(s, C.registrySeason(+y)));
+});
+t('API: production.json มีช่อง season ครบทุกแถว ช่องเดิมไม่หาย และ province.json ตรงแหล่ง 17 ฤดู', () => {
+  const P = JSON.parse(fs.readFileSync(path.join(__dirname, '../api/v1/production.json'), 'utf8')), V = JSON.parse(fs.readFileSync(path.join(__dirname, '../api/v1/province.json'), 'utf8'));
+  P.rows.forEach(r => { ['year', 'district_code', 'district', 'planted_rai', 'harvested_rai', 'production_ton', 'yield_kg_per_rai'].forEach(k => assert(k in r, k)); assert.equal(r.season, C.officialSeason(r.year)); });
+  const s = y => P.rows.filter(r => r.season === y).reduce((a, r) => a + r.production_ton, 0); assert.equal(s('2566/67'), 2159618); assert.equal(s('2567/68'), 1977653);
+  assert.deepEqual(V.rows.map(r => [r.season, r.planted_rai, r.harvested_rai, r.production_ton]), O.map(r => [r.season, r.planted, r.harvested, r.prod]));
+  assert(!/คาดการณ์|ประมาณการ|forecast/i.test(JSON.stringify(V)), 'province.json ต้องมีแต่สถิติที่จบฤดูแล้ว');
+});
+console.log('รวม', n, 'ข้อผ่านทั้งหมด');

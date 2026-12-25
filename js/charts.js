@@ -159,24 +159,21 @@ KPP.Charts = (function () {
     const f = { district: S.district, tambon: S.tambon };
     const t = DA.trend(f);
     const scope = S.tambon ? 'ต.' + DA.D.tambons[S.tambon].name : S.district ? 'อ.' + DA.D.dByCode[S.district].name : 'ทั้งจังหวัด';
-    setHtml('trendSub', scope + ' · เส้นประ = ประมาณการ');
-    const labels = t.map((x) => String(x.year));
-    const isEst = (x) => x.src.prod === 'ESTIMATE' || x.src.prod === 'PROJECTED';
-    const line = (data, color, label) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, tension: 0.25, pointRadius: 4, pointHoverRadius: 6,
-      pointBackgroundColor: t.map((x) => (isEst(x) ? css('--surface') : color)), pointBorderColor: color, pointBorderWidth: 2, spanGaps: true,
-      segment: { borderDash: (ctx) => (isEst(t[ctx.p1DataIndex]) ? [5, 4] : undefined) } });
+    setHtml('trendSub', scope + ' · รายฤดู · ช่องว่าง = ไม่มีข้อมูล · จุดกลวง = ทะเบียนเกษตรกร (คนละนิยาม ไม่ต่อเส้น)');
+    const labels = t.map((x) => x.season);
+    const srcOf = (x, k) => (C.SOURCES[x.src[k]] || {}).label || '–';
+    // สถิติทางการกับทะเบียนเป็นคนละชุดข้อมูล: แยก dataset และไม่เชื่อมข้ามช่องว่าง (spanGaps: false)
+    const line = (data, color, label, reg) => ({ label, data, borderColor: color, backgroundColor: reg ? css('--surface') : color, borderWidth: 2, tension: 0.25,
+      pointRadius: reg ? 6 : 3, pointHoverRadius: 7, pointBorderColor: color, pointBorderWidth: 2, spanGaps: false, showLine: !reg });
+    const pick = (k, kind) => t.map((x) => (x.kind === kind && U.isNum(x[k]) ? x[k] : null));
     const o1 = baseOpts(); o1.interaction = { mode: 'index', intersect: false };
-    o1.plugins.tooltip.callbacks = { label: (ctx) => ` ${U.fmt(ctx.raw)} กก./ไร่`, afterLabel: (ctx) => { const x = t[ctx.dataIndex]; return `แหล่ง: ${(C.SOURCES[x.src.prod] || {}).label || '–'}`; } };
+    o1.plugins.tooltip.callbacks = { label: (ctx) => (ctx.raw == null ? null : ` ${U.fmt(ctx.raw)} กก./ไร่`), afterLabel: (ctx) => `แหล่ง: ${srcOf(t[ctx.dataIndex], 'prod')}` };
     o1.scales.y.ticks.callback = (v) => U.fmt(v); o1.scales.x.grid.display = false;
-    make('chTrendYield', { type: 'line', data: { labels, datasets: [line(t.map((x) => x.yield), css('--brand'), 'ผลผลิตเฉลี่ย')] }, options: o1 });
+    make('chTrendYield', { type: 'line', data: { labels, datasets: [line(pick('yield', 'official'), css('--brand'), 'ผลผลิตเฉลี่ย (สถิติทางการ)')] }, options: o1 });
     const o2 = baseOpts(); o2.interaction = { mode: 'index', intersect: false };
-    o2.plugins.tooltip.callbacks = { label: (ctx) => ` ${U.fmt(ctx.raw)} ไร่`, afterLabel: (ctx) => `แหล่ง: ${(C.SOURCES[t[ctx.dataIndex].src.area] || {}).label || '–'}` };
+    o2.plugins.tooltip.callbacks = { label: (ctx) => (ctx.raw == null ? null : ` ${ctx.dataset.label}: ${U.fmt(ctx.raw)} ไร่`), afterLabel: (ctx) => `แหล่ง: ${srcOf(t[ctx.dataIndex], 'area')}` };
     o2.scales.y.ticks.callback = (v) => U.fmtCompact(v); o2.scales.y.beginAtZero = true; o2.scales.x.grid.display = false;
-    const isReg = (x) => x.src.area === 'ESTIMATE' || x.src.area === 'REGISTRY' || x.src.area === 'PARCEL';
-    const l2 = line(t.map((x) => x.planted), PAL().planted, 'พื้นที่ปลูก');
-    l2.pointBackgroundColor = t.map((x) => (isReg(x) ? css('--surface') : PAL().planted));
-    l2.segment = { borderDash: (ctx) => (isReg(t[ctx.p1DataIndex]) ? [5, 4] : undefined) };
-    make('chTrendCmd', { type: 'line', data: { labels, datasets: [l2] }, options: o2 });
+    make('chTrendCmd', { type: 'line', data: { labels, datasets: [line(pick('planted', 'official'), PAL().planted, 'พื้นที่ปลูก (สถิติทางการ)'), line(pick('planted', 'registry'), PAL().planted, 'พื้นที่ขึ้นทะเบียน', true)] }, options: o2 });
   }
 
   /* ================= CMD management ================= */
@@ -256,22 +253,27 @@ KPP.Charts = (function () {
     o.scales.y.ticks.callback = (v) => U.fmtCompact(v); o.scales.y.title = { display: true, text: 'ไร่' };
     o.scales.y2 = { position: 'right', grid: { display: false }, border: { display: false }, ticks: { callback: (v) => U.fmtCompact(v), color: css('--text-2'), font: { size: 11 } }, title: { display: true, text: 'ตัน' } };
     o.plugins.tooltip.callbacks = { label: (c) => ` ${c.dataset.label}: ${U.fmt(c.raw)} ${c.dataset.yAxisID === 'y2' ? 'ตัน' : 'ไร่'}` };
-    make('chProdTrend', { type: 'bar', options: o, data: { labels: series.map((r) => r.year), datasets: [
-      { label: 'พื้นที่ปลูก', data: series.map((r) => r.planted), backgroundColor: series.map((r) => (r.reg ? hatch(P.planted) : P.planted)), borderColor: P.planted, borderWidth: series.map((r) => (r.reg ? 1.5 : 0)), borderRadius: 3, order: 2 },
-      { label: 'พื้นที่เก็บเกี่ยว', data: series.map((r) => r.harvested), backgroundColor: dark() ? '#334766' : '#9ec5f0', borderRadius: 3, order: 3 },
-      { type: 'line', label: 'ผลผลิต', yAxisID: 'y2', data: series.map((r) => r.production), borderColor: gold, backgroundColor: gold, borderWidth: 2.5, tension: 0.25, pointRadius: 3, segment: { borderDash: (c) => (series[c.p1DataIndex] && series[c.p1DataIndex].est ? [5, 4] : undefined) }, order: 1 }
+    // สถิติทางการกับทะเบียน/ประมาณการเป็นคนละชุด: แยก dataset ฤดูที่ไม่มีข้อมูลเป็นช่องว่าง (ไม่ลากเส้นข้าม)
+    const labels = series.map((r) => r.season), off = (k) => series.map((r) => (!r.missing && !r.reg && U.isNum(r[k]) ? r[k] : null)), reg = (k) => series.map((r) => (r.reg && U.isNum(r[k]) ? r[k] : null));
+    o.plugins.tooltip.callbacks.label = (c) => (c.raw == null ? null : ` ${c.dataset.label}: ${U.fmt(c.raw)} ${c.dataset.yAxisID === 'y2' ? 'ตัน' : 'ไร่'}`);
+    make('chProdTrend', { type: 'bar', options: o, data: { labels, datasets: [
+      { label: 'พื้นที่ปลูก', data: off('planted'), backgroundColor: P.planted, borderRadius: 3, order: 2, grouped: true },
+      { label: 'พื้นที่ขึ้นทะเบียน', data: reg('planted'), backgroundColor: hatch(P.planted), borderColor: P.planted, borderWidth: 1.5, borderRadius: 3, order: 2 },
+      { label: 'พื้นที่เก็บเกี่ยว', data: off('harvested'), backgroundColor: dark() ? '#334766' : '#9ec5f0', borderRadius: 3, order: 3 },
+      { type: 'line', label: 'ผลผลิต', yAxisID: 'y2', data: off('production'), borderColor: gold, backgroundColor: gold, borderWidth: 2.5, tension: 0.25, pointRadius: 3, spanGaps: false, order: 1 },
+      { type: 'line', label: 'ผลผลิตประมาณการ', yAxisID: 'y2', data: reg('production'), borderColor: gold, backgroundColor: css('--surface'), borderWidth: 2, pointRadius: 6, pointBorderWidth: 2, showLine: false, spanGaps: false, order: 1 }
     ] } });
-    setHtml('prodTrendLegend', legendHtml([[P.planted, 'พื้นที่ปลูก'], [dark() ? '#334766' : '#9ec5f0', 'พื้นที่เก็บเกี่ยว'], [gold, 'ผลผลิต (ตัน) · เส้นประ = ประมาณการ'], [hatchSw(P.planted), 'พื้นที่ขึ้นทะเบียน 2569']]));
-    // 2) ผลผลิตต่อไร่
+    setHtml('prodTrendLegend', legendHtml([[P.planted, 'พื้นที่ปลูก'], [dark() ? '#334766' : '#9ec5f0', 'พื้นที่เก็บเกี่ยว'], [gold, 'ผลผลิต (ตัน) · จุดกลวง = ประมาณการ'], [hatchSw(P.planted), 'พื้นที่ขึ้นทะเบียนเกษตรกร']]));
+    // 2) ผลผลิตต่อไร่ (เฉพาะสถิติทางการ)
     const o2 = baseOpts();
     o2.interaction = { mode: 'index', intersect: false };
     o2.scales.y.ticks.callback = (v) => U.fmt(v); o2.scales.y.title = { display: true, text: 'กก./ไร่' };
-    o2.plugins.tooltip.callbacks = { label: (c) => ` ${c.dataset.label}: ${U.fmt(c.raw)} กก./ไร่` };
-    const ys = series.filter((r) => U.isNum(r.yield));
-    const mean = ys.length ? ys.reduce((a, r) => a + r.yield, 0) / ys.length : null;
-    make('chProdYield', { type: 'line', options: o2, data: { labels: ys.map((r) => r.year), datasets: [
-      { label: 'ผลผลิตต่อไร่', data: ys.map((r) => r.yield), borderColor: P.green, backgroundColor: P.green, borderWidth: 2.5, tension: 0.25, pointRadius: 3 },
-      { label: `เฉลี่ย ${ys.length} ปี`, data: ys.map(() => mean), borderColor: css('--text-3'), borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0 }
+    o2.plugins.tooltip.callbacks = { label: (c) => (c.raw == null ? null : ` ${c.dataset.label}: ${U.fmt(c.raw)} กก./ไร่`) };
+    const yv = off('yield'), ys = yv.filter((v) => v != null);
+    const mean = ys.length ? ys.reduce((a, v) => a + v, 0) / ys.length : null;
+    make('chProdYield', { type: 'line', options: o2, data: { labels, datasets: [
+      { label: 'ผลผลิตต่อไร่', data: yv, borderColor: P.green, backgroundColor: P.green, borderWidth: 2.5, tension: 0.25, pointRadius: 3, spanGaps: false },
+      { label: `เฉลี่ย ${ys.length} ฤดู`, data: labels.map(() => mean), borderColor: css('--text-3'), borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0 }
     ] } });
     // 3) ปฏิทินการผลิต: ร้อยละพื้นที่ปลูก/เก็บเกี่ยวรายเดือน
     if (cal) {
@@ -291,7 +293,17 @@ KPP.Charts = (function () {
     }
   }
 
+  /** เพราะอะไร: แท่งแยกผลต่างผลผลิต (ตัน) เป็น พื้นที่ปลูก / สัดส่วนเก็บเกี่ยว / ผลผลิตต่อไร่ และรวม */
+  function why(w) {
+    const P = PAL(), e = w.e, ks = [['planted', 'พื้นที่ปลูก'], ['harvest', 'สัดส่วนเก็บเกี่ยว'], ['yield', 'ผลผลิตต่อไร่'], ['change', 'รวม']];
+    const v = ks.map(([k]) => Math.round(e[k])), col = v.map((x, i) => (i === 3 ? css('--text-2') : x < 0 ? P.red : P.green));
+    const o = hBar(baseOpts());
+    o.plugins.legend = { display: false };
+    o.plugins.tooltip.callbacks = { label: (c) => ` ${c.raw < 0 ? '−' : '+'}${U.fmt(Math.abs(c.raw))} ตัน` };
+    make('chWhy', { type: 'bar', options: o, data: { labels: ks.map(([, l]) => l), datasets: [{ label: `${w.a.season} → ${w.b.season}`, data: v, backgroundColor: col, borderRadius: 4, borderSkipped: false, barPercentage: 0.7, minBarLength: 2 }] } });
+  }
+
   const images = () => Object.fromEntries(Object.entries(charts).map(([k, c]) => [k, c.toBase64Image('image/png', 1)]));
 
-  return { cmdPath, prod, overview, cmdAge, cmdAgeStack, cmdHistory, cmdCompare, cmdVarietyStack, rrFactors, soilCharts, varietyClasses, destroyAll, images, charts, legendHtml, hatchSw, PAL };
+  return { cmdPath, prod, why, overview, cmdAge, cmdAgeStack, cmdHistory, cmdCompare, cmdVarietyStack, rrFactors, soilCharts, varietyClasses, destroyAll, images, charts, legendHtml, hatchSw, PAL };
 })();

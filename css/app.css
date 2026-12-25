@@ -686,3 +686,12 @@ details.more > .more-b { display: grid; grid-template-columns: repeat(auto-fit, 
 details.more > .more-b > * { margin: 0; min-width: 0; }
 details.more > .more-b > :not(.card), details.more > .more-b > .card:has(.table-wrap), details.more > .more-b > .card:has(.trend-pair) { grid-column: 1 / -1; }
 .side-body > div.card:only-of-type { grid-column: 1 / -1; }
+
+/* เพราะอะไร: สรุปผลต่างผลผลิตแยกสามส่วน (v5 ระยะ 1) */
+.why-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px 12px; margin: 4px 0 10px; }
+.why-sum > div { background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
+.why-sum span { display: block; font-size: 12px; color: var(--text-2); }
+.why-sum b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.why-sum b.down { color: var(--red, #b42323); }
+.why-sum b.up { color: var(--green, #1a7f37); }
+#whyPair { max-width: 100%; font: inherit; padding: 2px 6px; }

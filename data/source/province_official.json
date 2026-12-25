@@ -1,0 +1,126 @@
+{
+ "source": "สำนักงานเศรษฐกิจการเกษตร ปริมาณการผลิตมันสำปะหลังโรงงาน ระดับจังหวัด",
+ "url": "https://catalog.oae.go.th/dataset/dataoae1304",
+ "note": "เฉพาะฤดูที่จบแล้ว หน่วยไร่และตัน ค่าว่างคือไม่มีในชุดที่รวบรวม",
+ "rows": [
+  {
+   "season": "2551/52",
+   "planted": null,
+   "harvested": 543150,
+   "prod": 2177489,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2552/53",
+   "planted": null,
+   "harvested": 555050,
+   "prod": 1696788,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2553/54",
+   "planted": null,
+   "harvested": 545480,
+   "prod": 1657168,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2554/55",
+   "planted": null,
+   "harvested": 608273,
+   "prod": 2266981,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2555/56",
+   "planted": null,
+   "harvested": 667225,
+   "prod": 2561214,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2556/57",
+   "planted": null,
+   "harvested": 646264,
+   "prod": 2557765,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2557/58",
+   "planted": null,
+   "harvested": 656283,
+   "prod": 2667934,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2558/59",
+   "planted": null,
+   "harvested": 654847,
+   "prod": 2337078,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2559/60",
+   "planted": 680839,
+   "harvested": 678582,
+   "prod": 2407241,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2560/61",
+   "planted": 658747,
+   "harvested": 651439,
+   "prod": 2341292,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2561/62",
+   "planted": 684681,
+   "harvested": 684561,
+   "prod": 2487594,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2562/63",
+   "planted": 713159,
+   "harvested": 706739,
+   "prod": 2250642,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2563/64",
+   "planted": 792322,
+   "harvested": 761358,
+   "prod": 2403525,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2564/65",
+   "planted": 767634,
+   "harvested": 724697,
+   "prod": 2390160,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2565/66",
+   "planted": 724489,
+   "harvested": 669557,
+   "prod": 2146896,
+   "status": "เบื้องต้น"
+  },
+  {
+   "season": "2566/67",
+   "planted": 694764,
+   "harvested": 682128,
+   "prod": 2159618,
+   "status": "ยืนยัน"
+  },
+  {
+   "season": "2567/68",
+   "planted": 645214,
+   "harvested": 641448,
+   "prod": 1977653,
+   "status": "ยืนยัน"
+  }
+ ]
+}
