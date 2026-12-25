@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เกาะมันสำปะหลัง 3 มิติ · จังหวัดกำแพงเพชร</title>
+<meta name="description" content="ย้อนดูพื้นที่เก็บเกี่ยวและผลผลิตมันสำปะหลังจังหวัดกำแพงเพชรรายฤดู บนเกาะ 3 มิติ จากสถิติทางการ">
+<link rel="icon" href="assets/img/logo-doae.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/island.css?v=4.18.6">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<div id="labels" aria-hidden="true"></div>
+
+<header class="ihead">
+  <a class="back" href="./" title="กลับหน้าระบบหลัก">← ระบบหลัก</a>
+  <div class="ttl">
+    <h1>เกาะมันสำปะหลังกำแพงเพชร</h1>
+    <p id="seasonLine">กำลังโหลด…</p>
+  </div>
+  <div class="hbtns">
+    <button class="pill" id="btnStory" type="button" aria-pressed="false">▶ เล่าเรื่อง 5 ฉาก</button>
+    <button class="pill ghost" id="btnSpin" type="button" aria-pressed="true" title="หมุนเกาะอัตโนมัติ">⟳ หมุน</button>
+  </div>
+</header>
+
+<aside class="card info" id="info" aria-live="polite">
+  <div class="kv" id="kv"></div>
+  <p class="legend" id="legend"></p>
+</aside>
+
+<section class="card story" id="story" hidden aria-live="polite">
+  <div class="story-h"><span id="storyStep">1 / 5</span><button class="x" id="storyClose" type="button" aria-label="ปิดโหมดเล่าเรื่อง">✕</button></div>
+  <h2 id="storyTitle"></h2>
+  <p id="storyText"></p>
+  <div class="story-nav"><button class="pill ghost" id="storyPrev" type="button">‹ ก่อนหน้า</button><button class="pill" id="storyNext" type="button">ถัดไป ›</button></div>
+</section>
+
+<footer class="ridge-wrap">
+  <div class="ridge-h"><b>สันเขาผลผลิต</b> <span>ความสูงสันเขา = ผลผลิตทั้งจังหวัดแต่ละฤดู (สศก.) แกนไม่เริ่มที่ศูนย์ เพื่อให้เห็นขึ้นลง · ลากหรือแตะเพื่อย้อนดู</span></div>
+  <div class="ridge" id="ridge" role="slider" tabindex="0" aria-label="เลือกฤดูเพาะปลูก" aria-valuemin="0" aria-valuemax="16" aria-valuenow="16"></div>
+  <p class="src" id="src"></p>
+</footer>
+
+<div class="fallback" id="fallback" hidden>
+  <h2>แผนที่ 2 มิติ</h2>
+  <p id="fbWhy"></p>
+  <div id="fbMap"></div>
+</div>
+
+<script src="data/stats.js?v=4.18.6"></script>
+<script src="data/official.js?v=4.18.6"></script>
+<script src="engine/season.js?v=4.18.6"></script>
+<script type="module" src="js/island.js?v=4.18.6"></script>
+</body>
+</html>

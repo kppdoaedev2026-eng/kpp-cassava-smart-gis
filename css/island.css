@@ -1,0 +1,101 @@
+/* เกาะมันสำปะหลัง 3 มิติ (v5 ระยะ 5) · ใช้สีแบรนด์เดียวกับ css/app.css */
+:root {
+  --brand: #065F46; --brand-2: #047857; --gold: #D97706; --ink: #0f172a; --ink-2: #475569;
+  --glass: rgba(255,255,255,.78); --glass-b: rgba(255,255,255,.55); --up: #067a06; --down: #b42323;
+  --font: 'Prompt', 'Sarabun', 'Leelawadee UI', 'Tahoma', sans-serif;
+  --ridge-h: 128px; --head: 64px; --foot: 190px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font-family: var(--font); color: var(--ink); background: linear-gradient(#bfe3ff, #f3e7c9); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2 { margin: 0; font-weight: 600; }
+
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+/* ป้ายชื่ออำเภอลอยตามตำแหน่ง 3 มิติ */
+#labels { position: fixed; inset: 0; pointer-events: none; }
+.lbl { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 12px; font-weight: 500; color: #12301f;
+  text-shadow: 0 0 3px rgba(255,255,255,.95), 0 0 8px rgba(255,255,255,.7); transition: opacity .25s, font-size .25s; }
+.lbl.on { font-size: 14px; font-weight: 700; color: var(--brand); }
+.lbl.hide { opacity: 0; }
+
+.card { position: fixed; background: var(--glass); backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  border: 1px solid var(--glass-b); border-radius: 14px; box-shadow: 0 6px 24px rgba(15,23,42,.12); }
+
+/* หัวหน้า */
+.ihead { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
+  background: linear-gradient(rgba(6,95,70,.92), rgba(6,95,70,.72)); color: #fff; z-index: 5; flex-wrap: wrap; }
+.ihead .back { color: #d1fae5; text-decoration: none; font-size: 13px; white-space: nowrap; }
+.ihead .ttl { flex: 1; min-width: 180px; }
+.ihead h1 { font-size: 17px; line-height: 1.2; }
+.ihead p { margin: 2px 0 0; font-size: 13px; color: #d1fae5; }
+.hbtns { display: flex; gap: 8px; }
+.pill { border: 0; border-radius: 999px; padding: 7px 14px; background: #fde68a; color: #3b2a00; font-weight: 600; font-size: 13px; white-space: nowrap;
+  transition: transform .15s, background .2s; }
+.pill:hover { transform: translateY(-1px); }
+.pill.ghost { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); }
+.story .pill.ghost { background: transparent; color: var(--brand); border-color: rgba(6,95,70,.35); }
+.pill[aria-pressed="true"].ghost { background: rgba(255,255,255,.3); }
+
+/* การ์ดข้อมูลฤดู/อำเภอ */
+.info { top: calc(var(--head) + 10px); right: 14px; width: min(300px, calc(100vw - 28px)); padding: 12px 14px; z-index: 4; transition: opacity .3s; }
+.kv h3 { margin: 0 0 6px; font-size: 15px; color: var(--brand); }
+.kv .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(15,23,42,.1); }
+.kv .row b { font-variant-numeric: tabular-nums; }
+.kv .row:last-child { border-bottom: 0; }
+.kv .delta { font-size: 12px; margin-top: 6px; color: var(--ink-2); }
+.kv .up { color: var(--up); } .kv .down { color: var(--down); }
+.legend { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-2); line-height: 1.5; }
+
+/* โหมดเล่าเรื่อง */
+.story { left: 14px; top: calc(var(--head) + 10px); width: min(360px, calc(100vw - 28px)); padding: 14px 16px; z-index: 6; animation: rise .45s ease; }
+.story-h { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-2); }
+.story h2 { font-size: 18px; margin: 4px 0 6px; color: var(--brand); }
+.story p { margin: 0 0 12px; font-size: 14px; line-height: 1.6; }
+.story-nav { display: flex; justify-content: space-between; gap: 8px; }
+.x { border: 0; background: transparent; font-size: 16px; color: var(--ink-2); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* สันเขาผลผลิตด้านล่าง */
+.ridge-wrap { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 14px; padding-bottom: max(8px, env(safe-area-inset-bottom)); z-index: 4;
+  background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.82) 30%); }
+.ridge-h { font-size: 12.5px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.ridge-h b { color: var(--brand); font-size: 13.5px; }
+.ridge { position: relative; height: var(--ridge-h); cursor: ew-resize; touch-action: none; outline: none; }
+.ridge:focus-visible { box-shadow: 0 0 0 2px var(--brand); border-radius: 8px; }
+.ridge svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ridge .tick { font-size: 10.5px; fill: #475569; }
+.ridge .now { font-size: 12px; font-weight: 700; fill: var(--brand); }
+.src { margin: 2px 0 0; font-size: 10.5px; color: #64748b; line-height: 1.4; }
+
+/* แผนที่ 2 มิติ สำหรับเครื่องที่ไม่มี WebGL หรือเลือกลดการเคลื่อนไหว */
+.fallback { position: fixed; top: var(--head); left: 0; right: 0; bottom: var(--foot); padding: 12px 14px; overflow: auto; z-index: 3; }
+.fallback h2 { font-size: 15px; color: var(--brand); }
+.fallback p { font-size: 12.5px; color: var(--ink-2); margin: 4px 0 8px; }
+#fbMap svg { width: 100%; max-height: 100%; }
+#fbMap path { stroke: #fff; stroke-width: .06; cursor: pointer; transition: fill .4s; }
+#fbMap path.on { stroke: var(--brand); stroke-width: .14; }
+
+@media (max-width: 767px) {
+  :root { --ridge-h: 96px; }
+  .ihead h1 { font-size: 15px; }
+  .ihead .back { order: 3; }
+  .info { top: auto; bottom: calc(var(--foot) + 6px); right: 10px; left: 10px; width: auto; padding: 8px 12px; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+  .kv h3, .kv .delta { grid-column: 1 / -1; }
+  .kv h3 { font-size: 14px; margin-bottom: 2px; }
+  .kv .row { font-size: 11.5px; padding: 2px 0; }
+  .kv .delta { font-size: 11px; margin-top: 3px; }
+  .legend { display: none; }
+  .story { left: 10px; right: 10px; width: auto; top: calc(var(--head) + 8px); padding: 12px 14px; }
+  .story p { font-size: 13px; }
+  .ridge-h span { display: none; }
+  .src { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .src.open { white-space: normal; }
+  .fallback { padding-bottom: 150px; }
+  .lbl { font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .story, .pill { animation: none; transition: none; } }
+@media print { .ihead .hbtns, .ridge-wrap { display: none; } }

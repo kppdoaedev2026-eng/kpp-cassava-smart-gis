@@ -36,4 +36,21 @@ t('API: production.json มีช่อง season ครบทุกแถว �
   assert.deepEqual(V.rows.map(r => [r.season, r.planted_rai, r.harvested_rai, r.production_ton]), O.map(r => [r.season, r.planted, r.harvested, r.prod]));
   assert(!/คาดการณ์|ประมาณการ|forecast/i.test(JSON.stringify(V)), 'province.json ต้องมีแต่สถิติที่จบฤดูแล้ว');
 });
+
+// ระยะ 5: หน้าเกาะ 3 มิติ (สาธารณะ) ต้องไม่โหลดข้อมูลคาดการณ์/รายงานเจ้าหน้าที่ และโมเดล+ข้อมูลรูปทรงครบ
+t('หน้าเกาะ 3 มิติ: ไม่มีคาดการณ์ โมเดลครบ ขนาดไม่เกินงบ', () => {
+  const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(R, 'island.html'), 'utf8'), js = fs.readFileSync(path.join(R, 'js/island.js'), 'utf8');
+  const srcs = [...html.matchAll(/src="([^"?]+)/g)].map((m) => m[1]);
+  ['data/reports.js', 'js/admin.js', 'js/app.js', 'js/data.js'].forEach((f) => assert.ok(!srcs.includes(f), 'island.html ต้องไม่โหลด ' + f));
+  assert.deepStrictEqual(srcs.filter((s) => s.startsWith('data/')).sort(), ['data/official.js', 'data/stats.js']);
+  assert.ok(!/ประมาณการ|คาดการณ์ผลผลิต|cmdPath|prodEstimate|registry/.test(js.replace(/ไม่มีค่าคาดการณ์/g, '')), 'island.js ต้องไม่มีค่าประมาณ/คาดการณ์');
+  const meta = JSON.parse(fs.readFileSync(path.join(R, 'assets/3d/island_meta.json'), 'utf8'));
+  assert.strictEqual(meta.districts.length, 11);
+  assert.ok(meta.river && meta.river.lines.length >= 1 && /OpenStreetMap/.test(meta.river.source), 'แม่น้ำปิงต้องมีแหล่งที่มา');
+  const glb = ['island.glb', 'cassava.glb'].map((f) => fs.statSync(path.join(R, 'assets/3d', f)).size);
+  assert.ok(glb[0] + glb[1] < 3 * 1024 * 1024, 'GLB รวมต้องไม่เกิน 3 MB ได้ ' + (glb[0] + glb[1]));
+  const bin = fs.readFileSync(path.join(R, 'assets/3d/island.glb')).toString('latin1');
+  meta.districts.forEach((d) => assert.ok(bin.includes('D_' + d.code), 'island.glb ต้องมีชิ้น D_' + d.code));
+});
 console.log('รวม', n, 'ข้อผ่านทั้งหมด');
