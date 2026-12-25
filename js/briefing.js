@@ -147,7 +147,8 @@
   const w = (v) => Math.max(0, Math.min(100, (100 * v) / need)).toFixed(2);
   const short = Math.max(0, need - PDONE - sbCum);
   // เส้นทางสู่เป้า: พันธุ์ต้านทาน/ทนทานเพิ่ม → ระบาดลด (DA.cmdPath ใช้ร่วมกับแท็บเป้าหมายในระบบ)
-  const PATH = PG ? DA.cmdPath({ now: PG.now, target: PG.target, done: PDONE, resistNow: U.isNum(P.resistPct) && U.isNum(P.standing) ? P.resistPct * P.standing : null, standing: P.standing }) : null;
+  // ฉากทัศน์ถึงปี 2573 เป็นค่าคาดการณ์ ไม่แสดงในสไลด์สาธารณะ (เจ้าหน้าที่ดูได้ใน admin.html แท็บเป้าหมาย)
+  const PATH = null;
   const pathSvg = (p) => {
     const W = 760, H = 410, L = 64, R = 26, T = 34, B = 44, n = p.pts.length;
     const lastPlan = p.pts.map((x) => x.kind).lastIndexOf('plan'), h = p.nowIdx;

@@ -478,13 +478,17 @@ KPP.App = (function () {
   }
 
   // เส้นคาดการณ์ทั้งจังหวัด: พันธุ์ต้านทาน/ทนทานสะสม กับระบาดที่คาดว่าลดลง (DA.cmdPath)
+  // ค่าคาดการณ์/ฉากทัศน์แสดงเฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ (admin.html)
+  const staff = () => !!(KPP.Admin && KPP.Admin.loggedIn && KPP.Admin.loggedIn());
+  // เป็นฉากทัศน์ (คาดการณ์) จึงแสดงเฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ หน้าสาธารณะแสดงเฉพาะตัวเลขจริงและเป้าหมาย
   function goalPath() {
+    if (!staff()) return null;
     const g = cmdGoal(null); if (!g) return null;
     const P = DA.agg(2569, {});
     return DA.cmdPath({ now: g.now, target: g.target, done: doneTotal(null).lo, resistNow: U.isNum(P.resistPct) && U.isNum(P.standing) ? P.resistPct * P.standing : null, standing: P.standing });
   }
   function goalPathHtml() {
-    const p = goalPath(); if (!p) return '';
+    const p = goalPath(); if (!p) return staff() ? '' : card2('เส้นทางสู่เป้าลดระบาด (ฉากทัศน์)', '', '<p class="note" style="margin:0">ฉากทัศน์ปีถัดไปเป็นค่าคาดการณ์ ดูได้ในหน้าเจ้าหน้าที่หลังเข้าสู่ระบบ · หน้านี้แสดงเฉพาะข้อมูลจริงและเป้าหมาย</p>');
     const P = DA.agg(2569, {}), st = P.standing, G = C.CMD_GOAL;
     const PL = C.CMD_PLAN, nw = p.pts[p.nowIdx], f = p.firstShare;
     const hist = f && f.year < PL.startYear ? `พันธุ์ต้านทาน/ทนทานปี ${f.year}–${PL.startYear} เพิ่มจาก ${U.pct(f.share, 1)} เป็น ${U.pct(nw.share, 1)} ของพื้นที่ปลูกเท่านั้น · ` : '';
@@ -1042,8 +1046,7 @@ KPP.App = (function () {
 
   /* ---------- สถานการณ์การผลิต: สถิติทางการรายปี + ทะเบียน 2569 + ปฏิทินการผลิตจากผังแปลง + ราคา ---------- */
   // แกนรายฤดู: สถิติทางการ (ทั้งจังหวัด = สศก. 17 ฤดู · รายอำเภอ = สถิติจังหวัด + สศก. 2567/68) แล้วเว้นช่องฤดูที่ไม่มี ต่อด้วยทะเบียนเกษตรกร (คนละนิยาม แยกชุด)
-  // ค่าประมาณการผลผลิตแสดงเฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ (admin.html) หน้าสาธารณะแสดงเฉพาะสถิติทางการและพื้นที่ขึ้นทะเบียน
-  const staff = () => !!(KPP.Admin && KPP.Admin.loggedIn && KPP.Admin.loggedIn());
+  // ค่าประมาณการผลผลิตแสดงเฉพาะเจ้าหน้าที่ (staff() ประกาศไว้ก่อน goalPath)
   function prodSeries(dcode) {
     const out = DA.trend({ district: dcode }).filter((x) => x.kind === 'official').map((x) => ({ year: x.year, season: x.season, src: x.src.prod || 'OFFICIAL',
       planted: x.planted, harvested: x.harvested, production: x.production, yield: U.yieldKgPerRai(x.production, x.harvested) }));

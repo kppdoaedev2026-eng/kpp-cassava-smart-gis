@@ -122,9 +122,18 @@ window.KPPSmoke = (function () {
     if (K.Admin) fail('ประมาณการ', 'หน้าสาธารณะต้องไม่โหลด admin.js');
     await pubCheck('ทั้งจังหวัด');
     K.App.selectDistrict('6201'); await sleep(200); await pubCheck('รายอำเภอ'); K.App.selectDistrict(null); await sleep(200);
+    const goalCheck = async (staffOn) => {
+      goMod('cmd'); await sleep(150); goTab('goal'); await sleep(200);
+      const has = !!CHS.chCmdPath && !!doc.getElementById('chCmdPath'), tx = doc.getElementById('sideBody').innerText;
+      if (!staffOn && (has || /ขยายผลต่อ|ลดระบาดถึงเป้า .* ได้ใน/.test(tx))) fail('ฉากทัศน์ใบด่าง', 'หน้าสาธารณะต้องไม่มีเส้นคาดการณ์พื้นที่ระบาดถึงปี 2573');
+      if (staffOn && !has) fail('ฉากทัศน์ใบด่าง', 'เจ้าหน้าที่ต้องเห็นกราฟเส้นทางสู่เป้า (chCmdPath)');
+      goMod('prod'); await sleep(150);
+    };
+    if (CHS.chCmdPath) { CHS.chCmdPath.destroy(); delete CHS.chCmdPath; }
+    await goalCheck(false);
     K.Admin = { loggedIn: () => true, refresh() {} };       // จำลองเจ้าหน้าที่ที่เข้าสู่ระบบแล้ว
     try {
-      K.App.update(); await sleep(250); goTab('dash'); await sleep(150);
+      K.App.update(); await sleep(250); await goalCheck(true); goTab('dash'); await sleep(150);
       if (!/ประมาณการผลผลิต ฤดู 2569\/70/.test(estText())) fail('ประมาณการ', 'เจ้าหน้าที่ต้องเห็นการ์ดประมาณการผลผลิต ฤดู 2569/70');
       if (estDs().length !== 1) fail('ประมาณการ', 'เจ้าหน้าที่ต้องเห็นจุดผลผลิตประมาณการ 1 จุดในกราฟ');
       const er = K.App.prodEstimate();
