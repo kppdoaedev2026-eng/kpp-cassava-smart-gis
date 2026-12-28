@@ -41,7 +41,8 @@ t('API: production.json มีช่อง season ครบทุกแถว �
 // ระยะ 5: หน้า "เพราะอะไร" (สาธารณะ) โหลดเฉพาะสถิติทางการ ไม่มีคาดการณ์ ทุกฤดูแยกสาเหตุได้ครบ และรายเดือนมาจาก สศก. ครบ 100%
 t('หน้าเพราะอะไร: ไม่มีคาดการณ์ ทุกฤดูแยกสาเหตุรวมเท่าผลต่าง รายเดือนมีแหล่ง', () => {
   const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
-  const html = fs.readFileSync(path.join(R, 'why.html'), 'utf8'), js = fs.readFileSync(path.join(R, 'js/why.js'), 'utf8');
+  const html = fs.readFileSync(path.join(R, 'why.html'), 'utf8');
+  const js = ['js/why.js', 'js/lib/why_core.js', 'js/lib/piles3d.js'].map((f) => fs.readFileSync(path.join(R, f), 'utf8')).join('\n');
   const srcs = [...html.matchAll(/src="([^"?]+)/g)].map((m) => m[1]);
   assert.deepStrictEqual(srcs.filter((s) => s.startsWith('data/')).sort(), ['data/official.js', 'data/stats.js']);
   ['data/reports.js', 'js/admin.js', 'js/app.js', 'js/data.js'].forEach((f) => assert.ok(!srcs.includes(f), 'why.html ต้องไม่โหลด ' + f));
@@ -57,6 +58,23 @@ t('หน้าเพราะอะไร: ไม่มีคาดการณ
   Object.entries(M.seasons).forEach(([s, v]) => { assert.strictEqual(v.length, 12); near(v.reduce((a, x) => a + x, 0), 100, 0.1); assert.ok(P.some((r) => r.season === s)); });
   assert.ok(fs.existsSync(path.join(R, 'assets/3d/cassava_root.glb')), 'ต้องมีโมเดลหัวมันจาก Blender');
   console.log(`   แยกสามส่วน ${n3} คู่ · สองส่วน ${n2} คู่ · รายเดือน ${Object.keys(M.seasons).join(', ')}`);
+});
+
+// ระยะ 5: หน้านำเสนอ (สาธารณะ) ใช้โมดูลร่วม ไม่โหลดคาดการณ์ ฉากเจ้าหน้าที่ยังไม่เปิด
+t('หน้านำเสนอ: ไม่มีคาดการณ์ ใช้โมดูลร่วม ฉากเจ้าหน้าที่ปิดไว้', () => {
+  const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(R, 'present.html'), 'utf8'), js = fs.readFileSync(path.join(R, 'js/present.js'), 'utf8');
+  const srcs = [...html.matchAll(/src="([^"?]+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(srcs.filter((s) => s.startsWith('data/')).sort(), ['data/official.js', 'data/stats.js']);
+  ['data/reports.js', 'js/admin.js', 'js/app.js', 'js/data.js'].forEach((f) => assert.ok(!srcs.includes(f), 'present.html ต้องไม่โหลด ' + f));
+  assert.ok(!/ประมาณการ|คาดการณ์ผลผลิต|cmdPath|prodEstimate|registry|backtest|scenario\(|apps_script|fetch\([^)]*(exec|script\.google)/.test(js.replace(/ไม่มีค่าคาดการณ์/g, '')), 'present.js ต้องไม่มีค่าประมาณ/คาดการณ์');
+  assert.ok(!/Math\.log/.test(js), 'present.js ต้องไม่เขียนสูตรแยกสาเหตุซ้ำ');
+  assert.ok(/from '\.\/lib\/why_core\.js'/.test(js) && /from '\.\/lib\/piles3d\.js'/.test(js), 'ต้องใช้โมดูลร่วมกับหน้าเพราะอะไร');
+  assert.ok(/island\.html\?embed/.test(js), 'ปกใช้หน้าเกาะแบบฝัง ไม่คัดลอกโค้ด');
+  const staff = [...js.matchAll(/who: 'staff'[^}]*/g)].map((m) => m[0]);
+  assert.ok(staff.length >= 3 && staff.every((s) => /ready: false/.test(s)), 'ฉากเจ้าหน้าที่ต้องปิดไว้จนกว่าหน้าจะพร้อม');
+  assert.ok(/filter\(\(s\) => s\.who === 'public'/.test(js), 'หน้าสาธารณะเล่นเฉพาะฉาก public');
+  assert.ok(/@page\s*\{\s*size:\s*A4/.test(fs.readFileSync(path.join(R, 'css/present.css'), 'utf8')), 'ต้องพิมพ์ A4 ได้');
 });
 
 // ระยะ 5: หน้าเกาะ 3 มิติ (สาธารณะ) ต้องไม่โหลดข้อมูลคาดการณ์/รายงานเจ้าหน้าที่ และโมเดล+ข้อมูลรูปทรงครบ

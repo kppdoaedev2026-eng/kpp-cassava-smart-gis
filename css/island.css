@@ -127,3 +127,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) { .story, .pill { animation: none; transition: none; } }
 @media print { .ihead .hbtns, .ridge-wrap { display: none; } }
+
+/* ฝังในหน้าอื่น (?embed): เหลือเฉพาะเกาะและป้ายอำเภอ */
+body.embed .ihead, body.embed .info, body.embed .story, body.embed .zoom, body.embed .ridge-wrap { display: none !important; }
+body.embed { --head: 0px; --foot: 0px; background: transparent; }

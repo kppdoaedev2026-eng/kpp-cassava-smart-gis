@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>นำเสนอ: มันสำปะหลังกำแพงเพชร · สถิติทางการ</title>
+<meta name="description" content="เล่าเรื่องผลผลิตมันสำปะหลังจังหวัดกำแพงเพชรให้ผู้บริหารในหน้าเดียว เล่นทีละฉาก พิมพ์ A4 ได้ จากสถิติทางการ">
+<link rel="icon" href="assets/img/logo-doae.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/why.css?v=5.0.5">
+<link rel="stylesheet" href="css/present.css?v=5.0.5">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body class="deck">
+<header class="phead">
+  <a class="back" href="./" title="กลับหน้าระบบหลัก">← ระบบหลัก</a>
+  <div class="ttl"><b>มันสำปะหลังกำแพงเพชร</b><span id="pStep">ฉาก 1 / 6</span></div>
+  <div class="hbtns">
+    <button class="pill ghost" id="btnPick" type="button" aria-expanded="false" aria-controls="pick">☰ เลือกฉาก</button>
+    <button class="pill ghost" id="btnPrint" type="button" title="พิมพ์ทุกฉากที่เลือก ขนาด A4 แนวนอน">🖨️ พิมพ์</button>
+  </div>
+</header>
+
+<div class="spick card" id="pick" hidden>
+  <p><b>เลือกฉากที่จะเล่น</b> ลิงก์ของหน้านี้จำการเลือกไว้ ส่งต่อให้ผู้อื่นได้</p>
+  <ul id="pickList"></ul>
+  <div class="pick-f"><button type="button" class="link" id="pickAll">เลือกทั้งหมด</button><button type="button" class="pill" id="pickClose">เสร็จ</button></div>
+</div>
+
+<main id="deck" aria-live="polite"></main>
+
+<nav class="pctrl" aria-label="ควบคุมการนำเสนอ">
+  <button type="button" class="nb" id="prev" aria-label="ฉากก่อนหน้า">‹</button>
+  <button type="button" class="nb play" id="play" aria-pressed="false" aria-label="เล่นอัตโนมัติ">▶</button>
+  <div class="dots" id="dots" role="tablist" aria-label="ฉาก"></div>
+  <button type="button" class="nb" id="next" aria-label="ฉากถัดไป">›</button>
+  <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+</nav>
+
+<script src="data/stats.js?v=5.0.5"></script>
+<script src="data/official.js?v=5.0.5"></script>
+<script src="engine/season.js?v=5.0.5"></script>
+<script type="module" src="js/present.js?v=5.0.5"></script>
+</body>
+</html>

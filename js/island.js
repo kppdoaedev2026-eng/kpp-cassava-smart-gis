@@ -123,7 +123,7 @@ function layoutVars() {
 }
 // จอกว้าง: เลื่อนจุดกลางภาพไปทางขวาครึ่งความกว้างการ์ดซ้าย ไม่ให้การ์ดบังเกาะ
 function viewOffset() {
-  const card = $('info'), w = innerWidth >= 1024 && card ? card.offsetWidth + 14 : 0;
+  const card = $('info'), w = innerWidth >= 1024 && card && card.offsetWidth ? card.offsetWidth + 14 : 0;
   if (w) camera.setViewOffset(innerWidth, innerHeight, -w / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset();
 }
 function onResize() {
@@ -729,7 +729,10 @@ function start2d(why) {
 }
 
 /* ======================= เริ่ม ======================= */
+// ?embed = ฝังในหน้าอื่น (เช่น หน้านำเสนอ) เหลือเฉพาะเกาะ ซ่อนหัว การ์ด สันเขา ปุ่ม ; หน้าแม่เรียก window.KPPIsland เอง
+const EMBED = /[?&]embed\b/.test(location.search);
 async function main() {
+  if (EMBED) document.body.classList.add('embed');
   $('src').textContent = `ที่มา: ผลผลิต/พื้นที่ทั้งจังหวัด ${OFF.province_source} · รายอำเภอ ${ST.source} และ ${OFF.districts_source} (ฤดู 2567/68) · แนวแม่น้ำปิง © OpenStreetMap contributors (ODbL) · ยอดเขา/น้ำตก © OpenStreetMap contributors (ODbL) · ความสูงภูมิประเทศ Terrain Tiles (AWS Open Data; SRTM, ETOPO1 และอื่น ๆ) · แผนที่ประเทศไทย Natural Earth (สาธารณสมบัติ) · โมเดล 3 มิติปั้นด้วย Blender · หน้านี้แสดงเฉพาะสถิติที่เกิดขึ้นแล้ว ไม่มีค่าคาดการณ์`;
   layoutVars(); addEventListener('resize', layoutVars);
   $('src').addEventListener('click', () => { $('src').classList.toggle('open'); layoutVars(); });
