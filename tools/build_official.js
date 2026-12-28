@@ -38,6 +38,18 @@ const cfg = rd('js/config.js'), reg = (cfg.match(/REGISTRY_YEARS:\s*\[([^\]]*)\]
 if (!reg.length) fail('js/config.js ไม่มี REGISTRY_YEARS');
 const labels = { official: Object.fromEntries(years.map((y) => [y, CASSAVA.officialSeason(y)])), registry: Object.fromEntries(reg.map((y) => [y, CASSAVA.registrySeason(y)])) };
 
-const out = { province_source: P.source, province_url: P.url, province_note: P.note, province, districts_source: 'สำนักงานเศรษฐกิจการเกษตร (ข้อมูลเอกภาพ) รายอำเภอ', districts, labels };
+// สัดส่วนผลผลิตรายเดือน (สศก.) ใช้แสดงจังหวะเก็บเกี่ยวรายเดือน/ไตรมาส ต้องมี 12 เดือน รวม 100% และเป็นฤดูที่มีผลผลิตจังหวัด
+let month = null;
+if (fs.existsSync(path.join(ROOT, 'data/source/oae_cassava_month.json'))) {
+  const M = JSON.parse(rd('data/source/oae_cassava_month.json'));
+  Object.entries(M.seasons).forEach(([s, v]) => {
+    if (v.length !== 12 || v.some((x) => !(x >= 0))) fail('รายเดือนฤดู ' + s + ' ต้องมี 12 ค่าไม่ติดลบ');
+    if (Math.abs(v.reduce((a, x) => a + x, 0) - 100) > 0.1) fail('รายเดือนฤดู ' + s + ' รวมไม่เท่า 100%');
+    if (!pBy[s]) fail('รายเดือนฤดู ' + s + ' ไม่มีผลผลิตจังหวัด');
+  });
+  month = { source: M.source, url: M.url, order: M.order, note: M.note, seasons: M.seasons };
+}
+
+const out = { province_source: P.source, province_url: P.url, province_note: P.note, province, districts_source: 'สำนักงานเศรษฐกิจการเกษตร (ข้อมูลเอกภาพ) รายอำเภอ', districts, labels, month };
 fs.writeFileSync(path.join(ROOT, 'data/official.js'), '/* สร้างโดย tools/build_official.js จาก data/source — อย่าแก้มือ */\nwindow.KPP_OFFICIAL=' + JSON.stringify(out) + ';\n');
-console.log(`data/official.js: จังหวัด ${province.length} ฤดู (${province[0].season}–${province[province.length - 1].season}) · อำเภอ ${districts.length} แถว · ป้ายฤดู ${years.length + reg.length} ปี`);
+console.log(`data/official.js: รายเดือน ${month ? Object.keys(month.seasons).length : 0} ฤดู · จังหวัด ${province.length} ฤดู (${province[0].season}–${province[province.length - 1].season}) · อำเภอ ${districts.length} แถว · ป้ายฤดู ${years.length + reg.length} ปี`);

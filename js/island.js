@@ -573,6 +573,11 @@ function loop() {
 }
 
 /* ======================= ฤดู ข้อมูล การ์ด ======================= */
+/* แยกสาเหตุ: ฤดูที่มีพื้นที่ปลูกใช้สามส่วน ฤดูเก่าที่ไม่มีพื้นที่ปลูกใช้สองส่วน (engine/season.js) */
+function whyParts(a, b) {
+  if (a.planted > 0 && b.planted > 0) { const e = CS.explain(a, b); return Object.assign(e, { parts: [['พื้นที่ปลูก', e.planted], ['สัดส่วนที่เก็บเกี่ยวได้', e.harvest], ['ผลผลิตต่อไร่', e.yield]] }); }
+  const e = CS.explainHarvested(a, b); return Object.assign(e, { parts: [['พื้นที่เก็บเกี่ยว', e.harvested], ['ผลผลิตต่อไร่', e.yield]] });
+}
 function setSeason(i) {
   i = Math.max(0, Math.min(prov.length - 1, i));
   state.idx = i;
@@ -603,7 +608,7 @@ function renderInfo() {
   } else {
     let delta = '';
     if (prev && !prev.missing) {
-      const e = CS.explain(prev, r), parts = [['พื้นที่ปลูก', e.planted], ['สัดส่วนที่เก็บเกี่ยวได้', e.harvest], ['ผลผลิตต่อไร่', e.yield]];
+      const e = whyParts(prev, r), parts = e.parts;
       const main = parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
       delta = `<div class="delta">เทียบฤดู ${prev.season}: <b class="${e.change < 0 ? 'down' : 'up'}">${sg(e.change)} ตัน</b> · มาจาก${main[0]}มากที่สุด (${sg(main[1])} ตัน)</div>`;
     }
@@ -664,7 +669,7 @@ function scenes() {
       x: `ผลผลิต ${fmt(lo.r.prod)} ตัน พื้นที่เก็บเกี่ยว ${fmt(lo.r.harvested)} ไร่ ผลผลิตต่อไร่ ${fmt(lo.r.yield)} กก. สังเกตสีท้องฟ้าและภูเขาที่เปลี่ยนตามผลผลิตต่อไร่` },
   ];
   if (Pv && !Pv.missing) {
-    const e = CS.explain(Pv, L.r), parts = [['พื้นที่ปลูก', e.planted], ['สัดส่วนที่เก็บเกี่ยวได้', e.harvest], ['ผลผลิตต่อไร่', e.yield]];
+    const e = whyParts(Pv, L.r), parts = e.parts;
     const main = parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
     S.push({ i: L.i, sel: null, az: 2.7, t: `ฤดูล่าสุด ${L.r.season} ${e.change < 0 ? 'ลดลง' : 'เพิ่มขึ้น'} เพราะอะไร`,
       x: `ผลผลิต${e.change < 0 ? 'ลดลง' : 'เพิ่มขึ้น'} ${fmt(Math.abs(e.change))} ตันจากฤดู ${Pv.season} แยกได้เป็น ${parts.map(([k, v]) => `${k} ${sg(v)}`).join(' · ')} ตัน ส่วนที่มากที่สุดคือ${main[0]}` });

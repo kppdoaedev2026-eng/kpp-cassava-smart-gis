@@ -41,6 +41,12 @@ var CASSAVA = (function () {
   }
   /** ให้คะแนนเมื่อยอดจริงออก */
   function score(fc, actual) { return { error: (fc.prod / actual - 1) * 100, inside: actual >= fc.lo && actual <= fc.hi, betterThanLast: Math.abs(fc.prod - actual) < Math.abs(fc.last - actual) }; }
-  return { officialSeason: officialSeason, registrySeason: registrySeason, seasonStart: seasonStart, fillGaps: fillGaps, METHODS: METHODS, backtest: backtest, choose: choose, spread: spread, scenario: scenario, explain: explain, score: score };
+  /** แยกสาเหตุแบบสองส่วน (LMDI) สำหรับฤดูที่ไม่มีพื้นที่ปลูก : พื้นที่เก็บเกี่ยว และผลผลิตต่อไร่ รวมกันเท่าผลต่างพอดี */
+  function explainHarvested(a, b) {
+    [a, b].forEach(function (r) { if (!(r.harvested > 0 && r.prod > 0)) throw new Error('ต้องมีพื้นที่เก็บเกี่ยวและผลผลิต ครบทั้งสองฤดู'); });
+    var L = a.prod === b.prod ? a.prod : (b.prod - a.prod) / Math.log(b.prod / a.prod), f = function (x, y) { return L * Math.log(y / x); };
+    return { change: b.prod - a.prod, harvested: f(a.harvested, b.harvested), yield: f(a.prod / a.harvested, b.prod / b.harvested) };
+  }
+  return { officialSeason: officialSeason, registrySeason: registrySeason, seasonStart: seasonStart, fillGaps: fillGaps, METHODS: METHODS, backtest: backtest, choose: choose, spread: spread, scenario: scenario, explain: explain, explainHarvested: explainHarvested, score: score };
 })();
 if (typeof module !== 'undefined') module.exports = CASSAVA;

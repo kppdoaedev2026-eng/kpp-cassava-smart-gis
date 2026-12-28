@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ผลผลิตมันสำปะหลังเปลี่ยนเพราะอะไร · จังหวัดกำแพงเพชร</title>
+<meta name="description" content="แยกว่าผลผลิตมันสำปะหลังจังหวัดกำแพงเพชรแต่ละฤดูเพิ่มหรือลดเพราะพื้นที่ปลูก สัดส่วนที่เก็บเกี่ยวได้ หรือผลผลิตต่อไร่ จากสถิติทางการ">
+<link rel="icon" href="assets/img/logo-doae.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/why.css?v=4.18.6">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<header class="whead">
+  <a class="back" href="./" title="กลับหน้าระบบหลัก">← ระบบหลัก</a>
+  <div class="ttl">
+    <h1>ผลผลิตเปลี่ยนเพราะอะไร</h1>
+    <p>มันสำปะหลังโรงงาน จังหวัดกำแพงเพชร · สถิติทางการที่จบฤดูแล้ว</p>
+  </div>
+  <nav class="hnav" aria-label="หน้าอื่น">
+    <a href="island.html">🏝️ เกาะ 3 มิติ</a>
+    <button class="pill ghost" id="btnPrint" type="button" title="พิมพ์หน้านี้ขนาด A4">🖨️ พิมพ์</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="answer card" aria-live="polite">
+    <div class="ctrl">
+      <div class="seg" role="radiogroup" aria-label="กรอบเวลา" id="frame">
+        <button type="button" role="radio" data-f="season" aria-checked="true">ปีการผลิต</button>
+        <button type="button" role="radio" data-f="year" aria-checked="false">ปี พ.ศ.</button>
+        <button type="button" role="radio" data-f="quarter" aria-checked="false">ไตรมาส</button>
+        <button type="button" role="radio" data-f="month" aria-checked="false">รายเดือน</button>
+      </div>
+      <div class="pick">
+        <button type="button" class="nav" id="prev" aria-label="ฤดูก่อนหน้า">‹</button>
+        <select id="seasonSel" aria-label="เลือกฤดูที่จะเทียบกับฤดูก่อน"></select>
+        <button type="button" class="nav" id="next" aria-label="ฤดูถัดไป">›</button>
+      </div>
+      <div class="scope"><span id="scopeName">ทั้งจังหวัด</span><button type="button" id="scopeAll" class="link" hidden>← ดูทั้งจังหวัด</button></div>
+    </div>
+    <h2 id="headline">กำลังโหลด…</h2>
+    <p class="lead" id="lead"></p>
+    <ol class="parts" id="parts"></ol>
+  </section>
+
+  <section class="stage card" aria-label="กองหัวมันแยกสาเหตุ">
+    <div class="stage-h"><b id="stageTitle">กองหัวมันแยกสาเหตุ</b> <span id="rootNote"></span></div>
+    <div id="three" aria-hidden="true"></div>
+    <div id="tags" aria-hidden="true"></div>
+    <svg id="wf2d" class="wf2d" role="img" aria-label="แผนภูมิแยกสาเหตุ"></svg>
+    <div id="monthBox" class="month" hidden></div>
+  </section>
+
+  <section class="map card" aria-label="แผนที่อำเภอ">
+    <div class="stage-h"><b>รายอำเภอ</b> <span id="mapNote">สีบอกสาเหตุหลัก แท่งบอกผลผลิตที่เปลี่ยน แตะอำเภอเพื่อดูกองหัวมันของอำเภอนั้น</span></div>
+    <svg id="mapSvg" role="img" aria-label="แผนที่อำเภอ สีตามสาเหตุหลัก"></svg>
+    <div class="keys" id="keys"></div>
+  </section>
+
+  <section class="strip card" aria-label="สาเหตุทุกฤดู">
+    <div class="stage-h"><b>ทุกฤดูที่ผ่านมา</b> <span>แท่งเหนือเส้น = ทำให้เพิ่ม ใต้เส้น = ทำให้ลด แตะฤดูเพื่อเลือก</span></div>
+    <svg id="stripSvg" role="img" aria-label="สาเหตุที่ผลผลิตเปลี่ยนทุกฤดู"></svg>
+  </section>
+
+  <p class="src" id="src"></p>
+</main>
+
+<script src="data/stats.js?v=4.18.6"></script>
+<script src="data/official.js?v=4.18.6"></script>
+<script src="engine/season.js?v=4.18.6"></script>
+<script type="module" src="js/why.js?v=4.18.6"></script>
+</body>
+</html>

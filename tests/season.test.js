@@ -12,6 +12,7 @@ t('ห้ามเห็นอนาคต: แก้ค่าฤดูสุด
 t('เลือกวิธี: ชนะไม่ถึง 10% หรือทดสอบไม่ถึง 6 ครั้ง ให้ใช้ค่าฤดูล่าสุด', () => { assert.equal(C.choose({ n: 10, err: { last: 10, mean3: 9.5 } }), 'last'); assert.equal(C.choose({ n: 5, err: { last: 10, mean3: 1 } }), 'last'); assert.equal(C.choose({ n: 6, err: { last: 10, mean3: 8.9 } }), 'mean3'); });
 t('ขอบฉากทัศน์มาจากอดีต และข้อมูลน้อยต้องบอกว่าไม่พอ', () => { const s = C.spread(prod, 3); assert(s.enough && s.low < s.mid && s.mid < s.high && s.low > .5 && s.high < 2); assert.equal(C.spread([1, 2, 3], 1).enough, false); });
 t('ฉากทัศน์: ผลผลิตเท่ากับผลคูณเสมอ และเก็บเกี่ยวไม่เกินพื้นที่ปลูก', () => { const r = C.scenario({ planted: 1000, harvest: .97, yield: 3000 }, { planted: .9, harvest: 1.2 }); assert.equal(r.harvest, 1); near(r.prod, 2700, 1e-9); assert.throws(() => C.scenario({ planted: 1 })); });
+t('แยกสาเหตุสองส่วน (ฤดูไม่มีพื้นที่ปลูก): รวมเท่าผลต่างพอดี', () => { const e = C.explainHarvested(by['2551/52'], by['2552/53']); assert.equal(e.change, by['2552/53'].prod - by['2551/52'].prod); near(e.harvested + e.yield, e.change, 1e-6); assert.throws(() => C.explainHarvested({ harvested: 0, prod: 1 }, by['2552/53'])); });
 t('แยกสาเหตุ: สามส่วนรวมเท่าผลต่างพอดี', () => { const e = C.explain(by['2566/67'], by['2567/68']); assert.equal(e.change, 1977653 - 2159618); near(e.planted + e.harvest + e.yield, e.change, 1e-6); console.log('   2566/67→2567/68 ตัน:', Object.fromEntries(Object.entries(e).map(([k, v]) => [k, Math.round(v)]))); assert.throws(() => C.explain(by['2551/52'], by['2567/68'])); });
 t('ให้คะแนนถูกทั้งในและนอกช่วง', () => { const s = C.score({ prod: 110, lo: 90, hi: 120, last: 130 }, 100); near(s.error, 10, 1e-9); assert(s.inside && s.betterThanLast); assert(!C.score({ prod: 110, lo: 105, hi: 120, last: 100 }, 100).inside); });
 t('ข้อมูลมีช่องว่างหรือศูนย์ต้องหยุด', () => { assert.throws(() => C.backtest([1, null, 3])); assert.throws(() => C.spread([1, 0, 3], 1)); });
@@ -35,6 +36,27 @@ t('API: production.json มีช่อง season ครบทุกแถว �
   const s = y => P.rows.filter(r => r.season === y).reduce((a, r) => a + r.production_ton, 0); assert.equal(s('2566/67'), 2159618); assert.equal(s('2567/68'), 1977653);
   assert.deepEqual(V.rows.map(r => [r.season, r.planted_rai, r.harvested_rai, r.production_ton]), O.map(r => [r.season, r.planted, r.harvested, r.prod]));
   assert(!/คาดการณ์|ประมาณการ|forecast/i.test(JSON.stringify(V)), 'province.json ต้องมีแต่สถิติที่จบฤดูแล้ว');
+});
+
+// ระยะ 5: หน้า "เพราะอะไร" (สาธารณะ) โหลดเฉพาะสถิติทางการ ไม่มีคาดการณ์ ทุกฤดูแยกสาเหตุได้ครบ และรายเดือนมาจาก สศก. ครบ 100%
+t('หน้าเพราะอะไร: ไม่มีคาดการณ์ ทุกฤดูแยกสาเหตุรวมเท่าผลต่าง รายเดือนมีแหล่ง', () => {
+  const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(R, 'why.html'), 'utf8'), js = fs.readFileSync(path.join(R, 'js/why.js'), 'utf8');
+  const srcs = [...html.matchAll(/src="([^"?]+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(srcs.filter((s) => s.startsWith('data/')).sort(), ['data/official.js', 'data/stats.js']);
+  ['data/reports.js', 'js/admin.js', 'js/app.js', 'js/data.js'].forEach((f) => assert.ok(!srcs.includes(f), 'why.html ต้องไม่โหลด ' + f));
+  assert.ok(!/ประมาณการ|คาดการณ์ผลผลิต|cmdPath|prodEstimate|registry|backtest|scenario\(/.test(js.replace(/ไม่มีค่าคาดการณ์/g, '')), 'why.js ต้องไม่มีค่าประมาณ/คาดการณ์');
+  assert.ok(!/Math\.log/.test(js), 'why.js ต้องไม่เขียนสูตรแยกสาเหตุซ้ำ ใช้ engine/season.js');
+  const W = {}; new Function('window', fs.readFileSync(path.join(R, 'data/official.js'), 'utf8'))(W);
+  const P = W.KPP_OFFICIAL.province; let n3 = 0, n2 = 0;
+  P.forEach((b, i) => { const a = P[i - 1]; if (!a) return;
+    if (a.planted > 0 && b.planted > 0) { const e = C.explain(a, b); near(e.planted + e.harvest + e.yield, e.change, 1e-6); n3++; }
+    else { const e = C.explainHarvested(a, b); near(e.harvested + e.yield, e.change, 1e-6); n2++; } });
+  assert.strictEqual(n3 + n2, P.length - 1, 'ทุกคู่ฤดูต้องแยกสาเหตุได้');
+  const M = W.KPP_OFFICIAL.month; assert.ok(M && /catalog\.oae\.go\.th/.test(M.url), 'รายเดือนต้องมีแหล่ง สศก.');
+  Object.entries(M.seasons).forEach(([s, v]) => { assert.strictEqual(v.length, 12); near(v.reduce((a, x) => a + x, 0), 100, 0.1); assert.ok(P.some((r) => r.season === s)); });
+  assert.ok(fs.existsSync(path.join(R, 'assets/3d/cassava_root.glb')), 'ต้องมีโมเดลหัวมันจาก Blender');
+  console.log(`   แยกสามส่วน ${n3} คู่ · สองส่วน ${n2} คู่ · รายเดือน ${Object.keys(M.seasons).join(', ')}`);
 });
 
 // ระยะ 5: หน้าเกาะ 3 มิติ (สาธารณะ) ต้องไม่โหลดข้อมูลคาดการณ์/รายงานเจ้าหน้าที่ และโมเดล+ข้อมูลรูปทรงครบ
