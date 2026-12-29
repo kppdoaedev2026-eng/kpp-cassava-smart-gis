@@ -7,6 +7,7 @@
  */
 import { KEYS, KEYS2, MONTH, SOURCES, prov, seasons, pairOf, answer, waterfallSvg, monthlySvg, hasMonth, mapSvg, mainCause, phrase, fmt, sg, pc, labSeason, vw } from './lib/why_core.js';
 import { createPiles, webglOk } from './lib/piles3d.js';
+import { session, loadForecast, DEV } from './lib/forecast_api.js';
 
 const $ = (id) => document.getElementById(id);
 const MOBILE = matchMedia('(max-width: 899px)').matches;
@@ -34,14 +35,21 @@ const SCENES = [
   { id: 'month', who: 'public', title: 'จังหวะเก็บเกี่ยวรายเดือน' },
   { id: 'sum', who: 'public', title: 'สรุป 3 ข้อ' },
   // ช่องจองสำหรับฉากเจ้าหน้าที่ (ยังไม่เปิด ไม่มีข้อมูล ไม่ถูกเล่นบนหน้าสาธารณะ)
-  { id: 'next', who: 'staff', title: 'ปีหน้า (คาดการณ์)', ready: false },
+  { id: 'next', who: 'staff', title: 'ปีหน้า (คาดการณ์)', at: 5.5 },   // เล่นได้เมื่อเข้าสู่ระบบและโหลดฉบับคาดการณ์จากหลังบ้านได้
   { id: 'lab', who: 'staff', title: 'ห้องทดลองสมมติฐาน', ready: false },
   { id: 'score', who: 'staff', title: 'สมุดคะแนนความแม่น', ready: false },
 ];
-const PLAYABLE = SCENES.map((s, i) => ({ ...s, n: i + 1 })).filter((s) => s.who === 'public' && s.ready !== false);
+let FC = null;   // ฉบับคาดการณ์ (มีเฉพาะเมื่อเข้าสู่ระบบ ผ่าน js/lib/forecast_api.js)
+const ALL = SCENES.map((s, i) => ({ ...s, n: i + 1 }));
+const canPlay = (s) => (s.who === 'public' ? s.ready !== false : s.id === 'next' && !!FC);   // ฉากเจ้าหน้าที่เล่นได้เฉพาะเมื่อมีข้อมูลจากการเข้าสู่ระบบ
 const q = new URLSearchParams(location.search);
-let chosen = (q.get('s') || '').split(',').map(Number).filter((n) => PLAYABLE.some((s) => s.n === n));
-if (!chosen.length) chosen = PLAYABLE.map((s) => s.n);
+let PLAYABLE = [], chosen = [];
+function settle() {
+  PLAYABLE = ALL.filter(canPlay).sort((a, b) => (a.at || a.n) - (b.at || b.n));
+  chosen = (q.get('s') || '').split(',').map(Number).filter((n) => PLAYABLE.some((s) => s.n === n));
+  if (!chosen.length) chosen = PLAYABLE.map((s) => s.n);
+}
+settle();
 const st = { i: 0, playing: false, t0: 0 };
 const list = () => PLAYABLE.filter((s) => chosen.includes(s.n));
 
@@ -78,6 +86,14 @@ function sceneHtml(s) {
       `ฤดู ${mLatest}: ม.ค.–มี.ค. ${fmt(jm, 1)}% · ต.ค.–ธ.ค. ${fmt(od, 1)}% · เม.ย.–ก.ย. เหลือเพียง ${fmt(100 - jm - od, 1)}% เทียบ${lab(mPair.a)} (แท่งเทา)`)
       + `<div class="s-vis"><svg id="pMonth" role="img" aria-label="ผลผลิตรายเดือนเทียบสองฤดู"></svg></div>`
       + `<p class="note">ผลผลิตรายเดือน = ผลผลิตทั้งฤดู × ร้อยละรายเดือนของ สศก. · ฤดูหลัง ${mLatest} สศก. ยังไม่เผยแพร่รายเดือน จึงไม่แสดง (ไม่เดา)</p>`;
+  }
+  if (s.id === 'next' && FC) {
+    const n = FC.next, b = prov.find((r) => r.season === FC.base.season) || L, d = n.prod - b.prod;
+    const sure = n.hi < b.prod ? 'ค่อนข้างมั่นใจว่าลดลง: แม้ปลายบนของช่วงก็ยังต่ำกว่าฤดูก่อน' : n.lo > b.prod ? 'ค่อนข้างมั่นใจว่าเพิ่มขึ้น: แม้ปลายล่างของช่วงก็ยังสูงกว่าฤดูก่อน' : 'ยังบอกไม่ได้ชัด: ช่วงคร่อมผลผลิตฤดูก่อน';
+    return head(`ค่าคาดการณ์ · เฉพาะเจ้าหน้าที่ · ${FC.edition || FC.id}`, `ฤดู ${n.season} ผลผลิตน่าจะ<span class="${d < 0 ? 'down' : 'up'}">${d < 0 ? 'ลดลง' : 'เพิ่มขึ้น'}ราว ${fmt(Math.abs(d))} ตัน</span>`,
+      `${sure} · ค่ากลาง <b>${fmt(n.prod)}</b> ตัน ช่วง 80% ${fmt(n.lo)}–${fmt(n.hi)} ตัน · ${n.how}`)
+      + `<div class="s-vis"><svg id="pNext" role="img" aria-label="ช่วงคาดการณ์เทียบผลผลิตฤดูก่อน"></svg></div>`
+      + `<p class="note">ยังไม่ใช่สถิติทางการ · หลักฐานและฉากทัศน์ไกลกว่านั้นอยู่ใน <a href="next.html">หน้าปีหน้า</a></p>`;
   }
   if (s.id === 'sum') {
     const m = mainCause(P), r = META ? mapSvg(META, latest).rank : [];
@@ -120,6 +136,17 @@ function drawMap() {
   const up = r.rank.filter((x) => x.P.e.change > 0).length, top = r.rank.slice(0, 3);
   $('mapHead').innerHTML = `${r.rank.length - up} อำเภอผลผลิตลด · ${up} อำเภอเพิ่ม`;
   $('mapLead').innerHTML = 'เปลี่ยนมากสุด: ' + top.map((t) => `อ.${t.name} <b class="${t.P.e.change < 0 ? 'down' : 'up'}">${sg(t.P.e.change)}</b> ตัน`).join(' · ');
+}
+function drawNext() {
+  const svg = $('pNext'); if (!svg || !FC) return;
+  const n = FC.next, b = prov.find((r) => r.season === FC.base.season) || L, Wd = 760, H = 260, v = [n.lo, n.hi, b.prod], lo = Math.min(...v) * 0.92, hi = Math.max(...v) * 1.05, x = (t) => 40 + (t - lo) / (hi - lo) * (Wd - 80);
+  let s = `<line x1="40" x2="${Wd - 40}" y1="190" y2="190" stroke="#94a3b8"/>`;
+  [lo, (lo + hi) / 2, hi].forEach((t) => { s += `<text x="${x(t)}" y="212" text-anchor="middle" font-size="13" fill="#64748b">${fmt(t / 1e6, 2)} ล้าน</text>`; });
+  s += `<rect class="hb" x="${x(n.lo)}" y="96" width="${x(n.hi) - x(n.lo)}" height="64" rx="14" fill="#f59e0b" opacity=".55"/><line x1="${x(n.prod)}" x2="${x(n.prod)}" y1="86" y2="170" stroke="#7c2d12" stroke-width="4"/>`
+    + `<text x="${x(n.prod)}" y="74" text-anchor="middle" font-size="16" font-weight="600" fill="#7c2d12">ฤดู ${n.season} (คาด) ${fmt(n.prod / 1e6, 2)} ล้านตัน</text>`
+    + `<text x="${x(n.lo)}" y="182" text-anchor="middle" font-size="12" fill="#92400e">ปลายล่าง 80%</text><text x="${x(n.hi)}" y="182" text-anchor="middle" font-size="12" fill="#92400e">ปลายบน 80%</text>`
+    + `<line x1="${x(b.prod)}" x2="${x(b.prod)}" y1="40" y2="190" stroke="#065F46" stroke-width="3" stroke-dasharray="6 4"/><text x="${x(b.prod)}" y="32" text-anchor="middle" font-size="14" font-weight="600" fill="#065F46">ฤดู ${b.season} จริง ${fmt(b.prod / 1e6, 2)} ล้าน</text>`;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`); svg.innerHTML = s;
 }
 function drawMonth() {
   const svg = $('pMonth'); if (!svg || mPair.err) return;
@@ -164,7 +191,7 @@ function build() {
   $('dots').innerHTML = L2.map((s, k) => `<button type="button" role="tab" aria-label="ฉาก ${k + 1}: ${s.title}" data-k="${k}"><span>${s.title}</span></button>`).join('');
   $('dots').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => show(+b.dataset.k)));
   piles = null;
-  drawHistory(false); drawMap(); drawMonth(); drawWf(); cover2d();
+  drawHistory(false); drawMap(); drawMonth(); drawWf(); drawNext(); cover2d();
   coverIsland();
 }
 function show(k) {
@@ -209,6 +236,7 @@ function pickUi() {
 
 async function main() {
   try { META = await (await fetch('assets/3d/island_meta.json')).json(); } catch (e) { META = null; }
+  if (session() || DEV) { const r = await loadForecast('CAS'); if (r.ok) { FC = r.version; settle(); } }   // ไม่มีการเข้าสู่ระบบ = ไม่เรียกข้อมูลคาดการณ์
   build();
   const h = +location.hash.slice(1), k0 = list().findIndex((s) => s.n === h);
   show(k0 >= 0 ? k0 : 0);
@@ -235,6 +263,6 @@ async function main() {
   addEventListener('afterprint', () => show(st.i));
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { drawHistory(false); drawMonth(); drawWf(); }, 200); });
   requestAnimationFrame(tick);
-  window.KPPPresent = { SCENES, PLAYABLE, list, show, setPlay, get state() { return st; }, get piles() { return piles; } };
+  window.KPPPresent = { SCENES, get PLAYABLE() { return PLAYABLE; }, list, show, setPlay, get state() { return st; }, get piles() { return piles; } };
 }
 main();

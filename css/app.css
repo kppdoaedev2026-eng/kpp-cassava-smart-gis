@@ -695,3 +695,6 @@ details.more > .more-b > :not(.card), details.more > .more-b > .card:has(.table-
 .why-sum b.down { color: var(--red, #b42323); }
 .why-sum b.up { color: var(--green, #1a7f37); }
 #whyPair { max-width: 100%; font: inherit; padding: 2px 6px; }
+/* v5: ลิงก์หน้าคาดการณ์แสดงเฉพาะเมื่อเข้าสู่ระบบ (admin.js ใส่ body.is-staff) — หน้า next.html ยังตรวจการเข้าสู่ระบบเองอีกชั้น */
+.staff-only { display: none !important; }
+body.is-staff .staff-only { display: inline-flex !important; }

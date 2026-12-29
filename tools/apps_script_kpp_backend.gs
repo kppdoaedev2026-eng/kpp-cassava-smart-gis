@@ -17,10 +17,14 @@
  *  - รหัสผ่านเก็บแบบ SHA-256 + salt · ล็อกชั่วคราวเมื่อใส่ผิด 5 ครั้ง · ทุกการเข้าถึงข้อมูลส่วนบุคคลบันทึกใน "audit"
  *  - สิทธิ์: public (ไม่ต้องล็อกอิน: ข้อมูลสรุป) · staff (เห็นพิกัด/ผังแปลงตามที่แอดมินเปิด) · admin (ทุกอย่าง + ตั้งค่า + ข้อมูลส่วนบุคคล)
  *  - แอดมินควบคุมได้ในแท็บ "settings": show_parcel_names, show_personal, map_mode (grid|parcel), staff_can_view_parcels
+ *  - คาดการณ์ (v5): ฉบับคาดการณ์อยู่ในแท็บ "forecasts" ของชีตส่วนตัวเท่านั้น ไม่อยู่ใน repo
+ *    อ่านได้เมื่อเข้าสู่ระบบ (action 'forecast' ผ่าน auth_) · แอดมินเพิ่มฉบับใหม่ (action 'add_forecast') เพิ่มได้อย่างเดียว
+ *    ระบบเดิมที่ติดตั้งแล้ว: รัน kppUpgrade() หนึ่งครั้งเพื่อสร้างแท็บ forecasts
  */
 var SHEETS = { settings: ['key', 'value', 'updated_at', 'updated_by'], staff: ['code', 'name', 'role', 'active', 'pin_hash', 'salt', 'last_login'],
                audit: ['time', 'user', 'action', 'detail'], parcels_private: ['key', 'year', 'district', 'tambon', 'moo', 'lat', 'lng', 'rai', 'variety', 'plant_date', 'harvest_date', 'owner_name', 'phone', 'note'],
-               sessions: ['token', 'code', 'role', 'expires'], fails: ['code', 'count', 'locked_until'] };
+               sessions: ['token', 'code', 'role', 'expires'], fails: ['code', 'count', 'locked_until'],
+               forecasts: ['id', 'crop', 'season', 'edition', 'created_at', 'created_by', 'json'] };   // ฉบับคาดการณ์ เพิ่มได้อย่างเดียว ไม่แก้ไม่ลบ (ใช้ให้คะแนนในสมุดคะแนน)
 var DEFAULTS = { show_parcel_names: 'FALSE', show_personal: 'FALSE', map_mode: 'grid', staff_can_view_parcels: 'TRUE', staff_can_view_names: 'FALSE' };
 var TOKEN_TTL_MS = 8 * 3600 * 1000, MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
 
@@ -241,6 +245,24 @@ function handle_(b) {
     audit_(u.code, 'import_parcels', 'n=' + rowsIn.length);
     return { ok: true, imported: rowsIn.length };
   }
+  if (a === 'forecast') {                     // ฉบับคาดการณ์ล่าสุดของพืช (หรือทุกฉบับเมื่อ all=true สำหรับสมุดคะแนน) — ต้องเข้าสู่ระบบ
+    var fs = sh_('forecasts'); if (!fs) return { ok: false, error: 'ยังไม่มีแท็บ forecasts (รัน kppUpgrade)' };
+    var crop = String(b.crop || 'CAS'), fr = rows_('forecasts').filter(function (x) { return String(x.crop) === crop; });
+    audit_(u.code, 'forecast', crop + (b.all ? ' all' : ''));
+    var parse = function (x) { try { return JSON.parse(x.json); } catch (e) { return null; } };
+    if (b.all) return { ok: true, versions: fr.map(parse).filter(Boolean) };
+    var last = fr[fr.length - 1];
+    return last ? { ok: true, version: parse(last) } : { ok: false, error: 'ยังไม่มีฉบับคาดการณ์ของ ' + crop, code: 404 };
+  }
+  if (a === 'add_forecast') {                 // แอดมินเพิ่มฉบับใหม่จากไฟล์ที่ tools/forecast_version.js สร้าง (เพิ่มอย่างเดียว ไม่เขียนทับ)
+    if (!isAdmin) return { ok: false, error: 'เฉพาะแอดมิน', code: 403 };
+    var v = b.version || {}, chk = forecastCheck_(v);
+    if (chk) return { ok: false, error: chk };
+    if (rows_('forecasts').some(function (x) { return String(x.id) === String(v.id); })) return { ok: false, error: 'มีฉบับ ' + v.id + ' แล้ว (ฉบับเดิมห้ามแก้ ให้สร้างฉบับใหม่)' };
+    sh_('forecasts').appendRow([v.id, v.crop, v.next.season, v.edition, new Date(), u.code, JSON.stringify(v)]);
+    audit_(u.code, 'add_forecast', v.id);
+    return { ok: true, id: v.id };
+  }
   if (a === 'audit') { if (!isAdmin) return { ok: false, error: 'เฉพาะแอดมิน', code: 403 }; var au = rows_('audit'); return { ok: true, rows: au.slice(-200).reverse() }; }
   return { ok: false, error: 'ไม่รู้จัก action: ' + a };
 }
@@ -257,6 +279,15 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/** ตรวจโครงฉบับคาดการณ์ก่อนบันทึก : คืนข้อความผิด หรือ '' ถ้าผ่าน */
+function forecastCheck_(v) {
+  if (!v || v.schema !== 1 || !/^[A-Z0-9]+-\d{4}-\d{8}$/.test(String(v.id || ''))) return 'ไม่ใช่ไฟล์ฉบับคาดการณ์ (schema 1)';
+  var n = v.next || {};
+  if (!/^\d{4}\/\d{2}$/.test(String(n.season)) || !(n.lo > 0 && n.lo <= n.prod && n.prod <= n.hi)) return 'ค่ากลางต้องอยู่ในช่วง 80%';
+  if (!(n.planted > 0 && n.harvested > 0 && n.harvested <= n.planted)) return 'ต้องมีพื้นที่ปลูกและพื้นที่เก็บเกี่ยว';
+  if (!Array.isArray(v.tests) || !Array.isArray(v.evidence) || !Array.isArray(n.parts) || !n.parts.length) return 'ต้องมีผลทดสอบ หลักฐาน และแหล่งที่ใช้คำนวณ';
+  return '';
+}
 function staffDistricts_(code) {
   var r = rows_('staff').filter(function (x) { return String(x.code) === String(code); })[0];
   return r && r.districts ? String(r.districts).split(/[,\s]+/).filter(String) : [];
@@ -265,6 +296,7 @@ function staffDistricts_(code) {
 function kppUpgrade() {
   var s = sh_('staff'), h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
   if (h.indexOf('districts') < 0) s.getRange(1, h.length + 1).setValue('districts');
+  if (!sh_('forecasts')) { var f = ss_().insertSheet('forecasts'); f.appendRow(SHEETS.forecasts); f.setFrozenRows(1); Logger.log('สร้างแท็บ forecasts แล้ว'); }
   Logger.log('staff header: ' + s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].join(','));
 }
 function clearImportKey() { props_().deleteProperty('IMPORT_KEY'); Logger.log('ปิดคีย์นำเข้าแล้ว'); }

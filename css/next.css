@@ -1,0 +1,89 @@
+/* หน้า "ปีหน้า" (เจ้าหน้าที่) ต่อยอดจาก css/why.css */
+.nx-wrap { grid-template-columns: minmax(320px, 440px) 1fr; grid-template-areas: "gate gate" "answer range" "evid stage" "evid scen" "admin admin" "src src"; }
+#app { display: contents; }
+#app[hidden] { display: none; }
+.gate { grid-area: gate; max-width: 520px; justify-self: center; width: 100%; margin-top: 6vh; }
+.gate h2 { color: var(--brand); margin-bottom: 6px; }
+.gate p { font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+.gate form { display: grid; gap: 10px; margin: 14px 0 6px; }
+.gate label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.gate input { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.gate .pill { justify-self: start; padding: 9px 22px; font-size: 14px; }
+.gate .hint { font-size: 12.5px; }
+.msg { font-size: 13px; color: var(--down); min-height: 1.2em; }
+.who { font-size: 12.5px; color: #d1fae5; white-space: nowrap; }
+
+.answer { grid-area: answer; align-self: stretch; }
+.kick { margin: 0 0 6px; font-size: 12.5px; color: var(--gold); }
+.kick b { color: #92400e; }
+.answer h2 { font-size: clamp(20px, 2.1vw, 28px); line-height: 1.35; }
+.answer h2 .up { color: var(--up); } .answer h2 .down { color: var(--down); }
+.sure { margin: 12px 0 0; padding: 10px 12px; background: #fff7e6; border-left: 4px solid #f59e0b; border-radius: 10px; font-size: 14px; line-height: 1.65; }
+.answer .lead { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); }
+
+.range { grid-area: range; }
+.range .stage-h { justify-content: space-between; }
+#fan { width: 100%; height: auto; max-height: 420px; display: block; }
+#fan .band rect { transform-box: fill-box; transform-origin: center; animation: bandIn .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+#fan .band rect { animation-name: bandIn, glow; animation-duration: .9s, 3.2s; animation-iteration-count: 1, infinite; animation-delay: var(--d), calc(var(--d) + 1s); }
+@keyframes bandIn { from { transform: scaleY(0); opacity: 0; } }
+@keyframes glow { 50% { opacity: .85; } }
+#fan .fanp { animation: fade 1.4s .8s both; }
+@keyframes fade { from { opacity: 0; } }
+#fan .mb { transform-box: fill-box; transform-origin: bottom; animation: grow .6s ease-out both; animation-delay: var(--d); }
+@keyframes grow { from { transform: scaleY(0); } }
+.note { font-size: 12.5px; color: #64748b; line-height: 1.6; margin: 6px 0 0; }
+
+.nx .stage { grid-area: stage; height: clamp(440px, 62vh, 560px); }
+.evid { grid-area: evid; align-self: start; }
+.ev-grid { display: grid; gap: 8px; }
+.ev { background: #f8faf9; border-radius: 12px; border: 1px solid transparent; transition: border-color .2s, background .2s; }
+.ev[open] { background: #fff; border-color: var(--line); }
+.ev summary { list-style: none; display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.ev summary::-webkit-details-marker { display: none; }
+.ev .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #e2e8f0; font-size: 15px; }
+.ev.down .ic { background: #fee2e2; color: var(--down); } .ev.up .ic { background: #dcfce7; color: var(--up); } .ev.flat .ic { background: #e0f2fe; }
+.ev.pass .ic { background: #dcfce7; } .ev.fail .ic { background: #fee2e2; } .ev.use .ic { background: #fef3c7; } .ev.lim .ic { background: #fef3c7; }
+.ev .tt { display: grid; gap: 2px; min-width: 0; }
+.ev .tt b { font-size: 13.5px; font-weight: 600; }
+.ev .tt small { font-size: 12px; color: var(--ink-2); }
+.ev .bd { padding: 0 14px 12px 50px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.ev .bd p { margin: 4px 0; } .ev .bd ul { margin: 4px 0; padding-left: 18px; }
+.mute { color: #64748b; font-size: 12px; }
+.badge { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+.badge.pass, .badge.up { background: #dcfce7; color: #166534; } .badge.fail, .badge.down { background: #fee2e2; color: #991b1b; } .badge.wait, .badge.info { background: #fef3c7; color: #92400e; } .badge.flat { background: #e0f2fe; color: #075985; }
+.bar2 { position: relative; height: 18px; background: #f1f5f9; border-radius: 6px; margin: 4px 0; overflow: hidden; }
+.bar2 i { position: absolute; inset: 0 auto 0 0; background: #f59e0b; border-radius: 6px; }
+.bar2.b i { background: #94a3b8; }
+.bar2 span { position: relative; font-size: 11px; padding-left: 8px; line-height: 18px; color: #1e293b; }
+
+.scen { grid-area: scen; }
+.sc { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 14px; }
+.sc th { font-size: 12.5px; font-weight: 600; text-align: right; padding: 0 10px; color: var(--ink-2); }
+.sc th:first-child, .sc td:first-child { text-align: left; }
+.sc td { background: #f8faf9; padding: 8px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.sc td:first-child { border-radius: 10px 0 0 10px; } .sc td:last-child { border-radius: 0 10px 10px 0; }
+.sc .r1 { color: var(--down); } .sc .r2 { color: #6d28d9; } .sc .r3 { color: var(--up); }
+.admin { grid-area: admin; font-size: 13px; }
+.nx .src { grid-area: src; font-size: 13px; }
+.nx .src p { margin: 4px 0; }
+
+@media (max-width: 899px) {
+  .nx-wrap { grid-template-columns: 1fr; grid-template-areas: "gate" "answer" "range" "stage" "evid" "scen" "admin" "src"; }
+  .nx .stage { height: auto; }
+  .gate { margin-top: 2vh; }
+  .ev .bd { padding-left: 14px; }
+}
+@media (max-width: 599px) { .sc { font-size: 12.5px; } .sc td, .sc th { padding: 6px; } }
+@media (prefers-reduced-motion: reduce) { #fan * { animation: none !important; } }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  .nx-wrap { display: block; }
+  .gate, .admin, .seg { display: none !important; }
+  .nx section, .nx footer { break-inside: avoid; margin-bottom: 4mm; box-shadow: none; border: 1px solid #ddd; }
+  .nx .stage { height: auto; }
+  #fan * { animation: none !important; }
+  .ev .bd { padding-left: 14px; }
+}
+.nx .hnav { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+@media (max-width: 599px) { .nx .hnav { gap: 6px; } .nx .hnav a, .nx .hnav .pill { font-size: 12px; } .nx .who { flex-basis: 100%; order: 9; } }

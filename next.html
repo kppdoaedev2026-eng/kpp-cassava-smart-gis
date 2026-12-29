@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ปีหน้า: ผลผลิตมันสำปะหลังจะเพิ่มหรือลด · เจ้าหน้าที่</title>
+<link rel="icon" href="assets/img/logo-doae.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/why.css?v=5.0.5">
+<link rel="stylesheet" href="css/next.css?v=5.0.5">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body class="nx">
+<header class="whead">
+  <a class="back" href="./" title="กลับหน้าระบบหลัก">← ระบบหลัก</a>
+  <div class="ttl">
+    <h1>ปีหน้า</h1>
+    <p>มันสำปะหลังโรงงาน จังหวัดกำแพงเพชร · ค่าคาดการณ์ สำหรับเจ้าหน้าที่</p>
+  </div>
+  <nav class="hnav" aria-label="หน้าอื่น">
+    <a href="why.html">🔍 เพราะอะไร</a>
+    <a href="present.html">📽 นำเสนอ</a>
+    <span class="who" id="who" hidden></span>
+    <button class="pill ghost" id="btnOut" type="button" hidden>ออกจากระบบ</button>
+    <button class="pill ghost" id="btnPrint" type="button" hidden title="พิมพ์หน้านี้ขนาด A4">🖨️ พิมพ์</button>
+  </nav>
+</header>
+
+<main class="wrap nx-wrap">
+  <section class="gate card" id="gate">
+    <h2>เฉพาะเจ้าหน้าที่</h2>
+    <p>หน้านี้แสดงค่าคาดการณ์ผลผลิต ซึ่งยังไม่ใช่สถิติทางการ จึงเปิดให้เฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ ข้อมูลอยู่ในชีตส่วนตัว ไม่อยู่บนเว็บสาธารณะ</p>
+    <form id="loginForm" autocomplete="on">
+      <label>รหัสผู้ใช้ <input id="code" name="username" autocomplete="username" required></label>
+      <label>รหัสผ่าน <input id="pin" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="pill" type="submit" id="btnIn">เข้าสู่ระบบ</button>
+    </form>
+    <p class="msg" id="gateMsg" role="status"></p>
+    <p class="hint">ยังไม่มีบัญชี ให้แอดมินเพิ่มให้ในหน้าหลัก (ปุ่ม 🔐 เจ้าหน้าที่) · ดูสถิติที่เกิดขึ้นแล้วได้ใน <a href="why.html">เพราะอะไร</a></p>
+  </section>
+
+  <div id="app" hidden>
+    <section class="answer card" aria-live="polite">
+      <p class="kick" id="kick"></p>
+      <h2 id="headline"></h2>
+      <p class="sure" id="sure"></p>
+      <p class="lead" id="lead"></p>
+    </section>
+
+    <section class="range card" aria-label="ช่วงคาดการณ์">
+      <div class="stage-h">
+        <b>ช่วงที่น่าจะเป็น</b>
+        <div class="seg" role="radiogroup" aria-label="กรอบเวลา" id="frame">
+          <button type="button" role="radio" data-f="season" aria-checked="true">ปีการผลิต</button>
+          <button type="button" role="radio" data-f="year" aria-checked="false">ปี พ.ศ.</button>
+          <button type="button" role="radio" data-f="quarter" aria-checked="false">ไตรมาส</button>
+          <button type="button" role="radio" data-f="month" aria-checked="false">รายเดือน</button>
+        </div>
+      </div>
+      <svg id="fan" role="img" aria-label="ผลผลิตจริงย้อนหลังและช่วงคาดการณ์"></svg>
+      <p class="note" id="fanNote"></p>
+    </section>
+
+    <section class="stage card" aria-label="แยกสาเหตุของค่าคาดการณ์">
+      <div class="stage-h"><b id="stageTitle">ถ้าเป็นตามค่ากลาง จะเปลี่ยนเพราะอะไร</b> <span id="rootNote"></span></div>
+      <div id="three" aria-hidden="true"></div>
+      <div id="tags" aria-hidden="true"></div>
+      <svg id="wf2d" class="wf2d" role="img" aria-label="แผนภูมิแยกสาเหตุของค่าคาดการณ์"></svg>
+    </section>
+
+    <section class="evid card" aria-label="หลักฐาน">
+      <div class="stage-h"><b>หลักฐาน</b> <span>แตะเพื่อเปิดแหล่งและเหตุผล</span></div>
+      <div class="ev-grid" id="evid"></div>
+    </section>
+
+    <section class="scen card" aria-label="ฉากทัศน์">
+      <div class="stage-h"><b>ไกลกว่านั้น: ฉากทัศน์ ไม่ใช่ตัวเลขคาดการณ์</b></div>
+      <div id="scen"></div>
+    </section>
+
+    <section class="admin card" id="adminBox" hidden>
+      <div class="stage-h"><b>เพิ่มฉบับคาดการณ์ (แอดมิน)</b> <span>ไฟล์จาก <code>node tools/forecast_version.js</code> ใน _private/forecasts · ฉบับเดิมเก็บไว้ ไม่เขียนทับ</span></div>
+      <input type="file" id="verFile" accept="application/json,.json"> <span class="msg" id="verMsg" role="status"></span>
+    </section>
+
+    <footer class="src card" id="src"></footer>
+  </div>
+</main>
+
+<script src="js/config.js?v=5.0.5"></script>
+<script src="data/stats.js?v=5.0.5"></script>
+<script src="data/official.js?v=5.0.5"></script>
+<script src="engine/season.js?v=5.0.5"></script>
+<script type="module" src="js/next.js?v=5.0.5"></script>
+</body>
+</html>

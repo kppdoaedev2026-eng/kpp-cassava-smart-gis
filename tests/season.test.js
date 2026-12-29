@@ -71,10 +71,72 @@ t('หน้านำเสนอ: ไม่มีคาดการณ์ ใ�
   assert.ok(!/Math\.log/.test(js), 'present.js ต้องไม่เขียนสูตรแยกสาเหตุซ้ำ');
   assert.ok(/from '\.\/lib\/why_core\.js'/.test(js) && /from '\.\/lib\/piles3d\.js'/.test(js), 'ต้องใช้โมดูลร่วมกับหน้าเพราะอะไร');
   assert.ok(/island\.html\?embed/.test(js), 'ปกใช้หน้าเกาะแบบฝัง ไม่คัดลอกโค้ด');
-  const staff = [...js.matchAll(/who: 'staff'[^}]*/g)].map((m) => m[0]);
-  assert.ok(staff.length >= 3 && staff.every((s) => /ready: false/.test(s)), 'ฉากเจ้าหน้าที่ต้องปิดไว้จนกว่าหน้าจะพร้อม');
-  assert.ok(/filter\(\(s\) => s\.who === 'public'/.test(js), 'หน้าสาธารณะเล่นเฉพาะฉาก public');
+  const staff = [...js.matchAll(/\{ id: '(\w+)', who: 'staff'[^}]*/g)].map((m) => m[0]);
+  assert.ok(staff.length >= 3 && staff.filter((s) => !/id: 'next'/.test(s)).every((s) => /ready: false/.test(s)), 'ฉากเจ้าหน้าที่ที่หน้ายังไม่เสร็จต้องปิดไว้');
+  assert.ok(/canPlay = \(s\) => \(s\.who === 'public' \? s\.ready !== false : s\.id === 'next' && !!FC\)/.test(js), 'ฉากเจ้าหน้าที่เล่นได้เฉพาะเมื่อโหลดฉบับคาดการณ์ได้');
+  assert.ok(/if \(session\(\) \|\| DEV\) \{ const r = await loadForecast/.test(js) && !/fetch\([^)]*(_private|forecast)/.test(js), 'ไม่มีการเข้าสู่ระบบต้องไม่เรียกข้อมูลคาดการณ์ และเรียกผ่าน forecast_api เท่านั้น');
+  assert.ok(!/\d{6,}/.test(js.replace(/#[0-9a-fA-F]{6}\b/g, '')), 'present.js ต้องไม่มีตัวเลขคาดการณ์ฝังในโค้ด');
   assert.ok(/@page\s*\{\s*size:\s*A4/.test(fs.readFileSync(path.join(R, 'css/present.css'), 'utf8')), 'ต้องพิมพ์ A4 ได้');
+});
+
+// ระยะ 5: หน้าปีหน้า (เจ้าหน้าที่) — ค่าคาดการณ์ผ่าน auth_ เท่านั้น ไม่มีตัวเลขในไฟล์ที่ git ติดตาม
+t('หน้าปีหน้า: คาดการณ์ผ่านการเข้าสู่ระบบเท่านั้น ไม่มีตัวเลขในโค้ด ไม่มีสูตรซ้ำ', () => {
+  const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
+  const rd = (f) => fs.readFileSync(path.join(R, f), 'utf8');
+  const html = rd('next.html'), js = rd('js/next.js'), api = rd('js/lib/forecast_api.js'), tool = rd('tools/forecast_version.js');
+  const srcs = [...html.matchAll(/src="([^"?]+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(srcs.filter((s) => s.startsWith('data/')).sort(), ['data/official.js', 'data/stats.js'], 'next.html ต้องไม่โหลดไฟล์ข้อมูลคาดการณ์โดยตรง');
+  assert.ok(!/(src|href)="[^"]*(_private|\.json)/.test(html), 'next.html ต้องไม่โหลดไฟล์ใน _private หรือไฟล์ข้อมูลคาดการณ์');
+  [['js/next.js', js], ['js/lib/forecast_api.js', api], ['tools/forecast_version.js', tool]].forEach(([f, x]) => {
+    assert.ok(!/\d{6,}|\b1\.\d{2}\s*ล้าน/.test(x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/#[0-9a-fA-F]{6}\b/g, '')), f + ' ต้องไม่มีตัวเลขคาดการณ์ฝังในโค้ด');
+    assert.ok(!/Math\.log/.test(x), f + ' ต้องไม่เขียนสูตรใหม่');
+  });
+  assert.ok(!/fetch\(/.test(js) && /from '\.\/lib\/forecast_api\.js'/.test(js), 'next.js ได้ข้อมูลคาดการณ์ผ่าน forecast_api เท่านั้น');
+  assert.ok(/CS\.explain\(/.test(js) && /CS\.spread\(/.test(js), 'แยกสาเหตุและฉากทัศน์ใช้ engine/season.js');
+  assert.ok(/export const DEV = \/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\) && /.test(api), 'ไฟล์ในเครื่องอ่านได้เฉพาะ localhost พร้อม ?dev');
+  const lf = api.slice(api.indexOf('export async function loadForecast'));
+  assert.ok(lf.indexOf("if (!s) return { ok: false, error: 'ต้องเข้าสู่ระบบ', code: 401 }") < lf.indexOf("action: 'forecast'"), 'ไม่มี token ต้องไม่เรียกหลังบ้าน');
+  assert.ok(/path\.join\(R, '_private\/forecasts'\)/.test(tool) && !/writeFileSync\((?!path\.join\(OUT)/.test(tool), 'ฉบับคาดการณ์เขียนลง _private เท่านั้น');
+  assert.ok(/staff-only" href="next\.html"/.test(rd('index.html')) && /body\.is-staff \.staff-only/.test(rd('css/app.css')), 'ลิงก์หน้าปีหน้าแสดงเฉพาะเมื่อเข้าสู่ระบบ');
+});
+
+// หลังบ้าน: จำลอง Apps Script ด้วยชีตในหน่วยความจำ ตรวจสิทธิ์ของ action คาดการณ์
+t('หลังบ้าน: คาดการณ์ต้องเข้าสู่ระบบ แอดมินเพิ่มได้อย่างเดียว ฉบับผิดรูปถูกปฏิเสธ', () => {
+  const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '../tools/apps_script_kpp_backend.gs'), 'utf8');
+  const sheets = {};
+  const mk = (name) => { const d = []; const sh = { name, d, appendRow: (r) => d.push(r.slice()), getDataRange: () => ({ getValues: () => d.map((r) => r.slice()) }), getLastRow: () => d.length, getLastColumn: () => Math.max(...d.map((r) => r.length)),
+    getRange: (r, c, nr, nc) => ({ getValues: () => d.slice(r - 1, r - 1 + (nr || 1)).map((x) => x.slice(c - 1, c - 1 + (nc || 1))), setValue: (v) => { d[r - 1][c - 1] = v; }, setValues: (vs) => vs.forEach((row, i) => row.forEach((v, j) => { d[r - 1 + i][c - 1 + j] = v; })), setNumberFormat() {} }),
+    deleteRow: (r) => d.splice(r - 1, 1), setFrozenRows() {}, clearContents: () => d.splice(0) }; sheets[name] = sh; return sh; };
+  const ss = { getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => mk(n), getSheets: () => [mk('first')], getId: () => 'x', getUrl: () => 'x' };
+  const props = { p: { SHEET_ID: 'x', PEPPER: 'p' }, getProperty(k) { return this.p[k] || null; }, setProperty(k, v) { this.p[k] = v; }, deleteProperty(k) { delete this.p[k]; } };
+  let uid = 0;
+  const G = { PropertiesService: { getScriptProperties: () => props }, SpreadsheetApp: { openById: () => ss }, Logger: { log() {} },
+    Utilities: { getUuid: () => 'u' + (++uid) + '-0000', base64Encode: (b) => Buffer.from(b).toString('base64'), computeDigest: (a, s) => [...require('crypto').createHash('sha256').update(s).digest()], DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 } },
+    ContentService: { createTextOutput: (x) => ({ setMimeType: () => x }), MimeType: { JSON: 1 } } };
+  const api = new Function(...Object.keys(G), src + '\nreturn { handle_, hash_, SHEETS, kppUpgrade };')(...Object.values(G));
+  Object.keys(api.SHEETS).filter((n) => n !== 'forecasts').forEach((n) => mk(n).appendRow(api.SHEETS[n]));
+  sheets.staff.appendRow(api.SHEETS.staff.concat('districts'));
+  sheets.staff.d.splice(1);   // หัวตารางแถวเดียว
+  const add = (code, role, pin) => sheets.staff.appendRow([code, code, role, true, api.hash_(pin, 's-' + code), 's-' + code, '', '']);
+  add('boss', 'admin', 'adminpass1'); add('field', 'staff', 'staffpass1');
+  api.kppUpgrade(); assert.ok(sheets.forecasts, 'kppUpgrade ต้องสร้างแท็บ forecasts');
+  const H = (b) => api.handle_(b), tok = (c, p) => H({ action: 'login', code: c, pin: p }).token;
+  assert.strictEqual(H({ action: 'forecast' }).code, 401, 'ไม่มี token ต้องถูกปฏิเสธ');
+  assert.strictEqual(H({ action: 'forecast', token: 'ปลอม' }).code, 401);
+  const ta = tok('boss', 'adminpass1'), tsf = tok('field', 'staffpass1'); assert.ok(ta && tsf);
+  assert.strictEqual(H({ action: 'forecast', token: tsf }).code, 404, 'ยังไม่มีฉบับ');
+  const v = { schema: 1, id: 'CAS-2500-20000101', crop: 'CAS', edition: 'ทดสอบ', next: { season: '2500/01', planted: 100, harvested: 90, prod: 50, lo: 40, hi: 60, parts: [{ name: 'a', prod: 50 }] }, tests: [], evidence: [], ahead: [] };
+  assert.strictEqual(H({ action: 'add_forecast', token: tsf, version: v }).code, 403, 'เจ้าหน้าที่เพิ่มฉบับไม่ได้');
+  assert.ok(!H({ action: 'add_forecast', token: ta, version: Object.assign({}, v, { next: Object.assign({}, v.next, { prod: 70 }) }) }).ok, 'ค่ากลางนอกช่วงต้องถูกปฏิเสธ');
+  assert.ok(!H({ action: 'add_forecast', token: ta, version: Object.assign({}, v, { id: 'x' }) }).ok, 'รหัสฉบับผิดรูปต้องถูกปฏิเสธ');
+  assert.ok(H({ action: 'add_forecast', token: ta, version: v }).ok);
+  assert.ok(!H({ action: 'add_forecast', token: ta, version: v }).ok, 'ฉบับเดิมห้ามเขียนทับ');
+  const r = H({ action: 'forecast', token: tsf }); assert.ok(r.ok && r.version.id === v.id);
+  const v2 = Object.assign({}, v, { id: 'CAS-2500-20000202' }); assert.ok(H({ action: 'add_forecast', token: ta, version: v2 }).ok);
+  assert.strictEqual(H({ action: 'forecast', token: tsf }).version.id, v2.id, 'ต้องได้ฉบับล่าสุด');
+  assert.strictEqual(H({ action: 'forecast', token: tsf, all: true }).versions.length, 2, 'ทุกฉบับเก็บถาวร');
+  assert.ok(sheets.audit.d.some((x) => x[2] === 'forecast' && x[1] === 'field'), 'การเปิดคาดการณ์ต้องบันทึก audit');
+  H({ action: 'logout', token: tsf }); assert.strictEqual(H({ action: 'forecast', token: tsf }).code, 401, 'ออกจากระบบแล้วต้องเรียกไม่ได้');
 });
 
 // ระยะ 5: หน้าเกาะ 3 มิติ (สาธารณะ) ต้องไม่โหลดข้อมูลคาดการณ์/รายงานเจ้าหน้าที่ และโมเดล+ข้อมูลรูปทรงครบ
