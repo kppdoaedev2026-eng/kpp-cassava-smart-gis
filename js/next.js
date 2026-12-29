@@ -17,16 +17,19 @@ const start = (s) => CS.seasonStart(s), seasonAfter = (s, k) => CS.officialSeaso
 const mn = (v) => fmt(v / 1e6, 2) + ' ล้าน';
 
 /* ---------- เข้าสู่ระบบ ---------- */
-function gate(msg) {
+function gate(msg, s) {   // s = เข้าสู่ระบบแล้วแต่โหลดฉบับไม่ได้ (เช่นยังไม่มีฉบับ) — แอดมินต้องเพิ่มฉบับแรกได้
   $('gate').hidden = false; $('app').hidden = true; $('gateMsg').textContent = msg || '';
-  ['who', 'btnOut', 'btnPrint'].forEach((id) => { $(id).hidden = true; });
+  $('loginForm').hidden = !!s;
+  ['who', 'btnOut'].forEach((id) => { $(id).hidden = !s; }); $('btnPrint').hidden = true;
+  if (s) $('who').textContent = `🔓 ${s.name || 'เจ้าหน้าที่'}`;
+  $('adminBox').hidden = !(s && s.role === 'admin');
 }
 async function boot() {
   const s = session();
   if (!s && !DEV) return gate('');
   $('gateMsg').textContent = 'กำลังโหลดฉบับคาดการณ์…';
   const r = await loadForecast('CAS');
-  if (!r.ok) return gate(r.code === 401 ? 'หมดเวลาการเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่' : r.error || 'โหลดไม่ได้');
+  if (!r.ok) return r.code === 401 ? gate('หมดเวลาการเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่') : gate(r.error || 'โหลดไม่ได้', session());
   st.V = r.version;
   $('gate').hidden = true; $('app').hidden = false;
   $('who').hidden = false; $('who').textContent = DEV && r.dev ? '🧪 โหมดพัฒนา (ไฟล์ในเครื่อง)' : `🔓 ${(s && s.name) || 'เจ้าหน้าที่'}`;

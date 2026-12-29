@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/why.css?v=5.0.5">
-<link rel="stylesheet" href="css/next.css?v=5.0.5">
+<link rel="stylesheet" href="css/next.css?v=5.0.7">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body class="nx">
@@ -80,19 +80,18 @@
       <div id="scen"></div>
     </section>
 
-    <section class="admin card" id="adminBox" hidden>
-      <div class="stage-h"><b>เพิ่มฉบับคาดการณ์ (แอดมิน)</b> <span>ไฟล์จาก <code>node tools/forecast_version.js</code> ใน _private/forecasts · ฉบับเดิมเก็บไว้ ไม่เขียนทับ</span></div>
-      <input type="file" id="verFile" accept="application/json,.json"> <span class="msg" id="verMsg" role="status"></span>
-    </section>
-
     <footer class="src card" id="src"></footer>
   </div>
+  <section class="admin card" id="adminBox" hidden>
+    <div class="stage-h"><b>เพิ่มฉบับคาดการณ์ (แอดมิน)</b> <span>ไฟล์จาก <code>node tools/forecast_version.js</code> ใน _private/forecasts · ฉบับเดิมเก็บไว้ ไม่เขียนทับ</span></div>
+    <input type="file" id="verFile" accept="application/json,.json"> <span class="msg" id="verMsg" role="status"></span>
+  </section>
 </main>
 
 <script src="js/config.js?v=5.0.5"></script>
 <script src="data/stats.js?v=5.0.5"></script>
 <script src="data/official.js?v=5.0.5"></script>
 <script src="engine/season.js?v=5.0.5"></script>
-<script type="module" src="js/next.js?v=5.0.5"></script>
+<script type="module" src="js/next.js?v=5.0.6"></script>
 </body>
 </html>
