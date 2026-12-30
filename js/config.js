@@ -27,7 +27,7 @@ KPP.CONFIG = {
   CMD_GOAL: { reduce: 0.30, cuttingsPerRai: 1600, stalksPerRai: 400, multiplyRatio: 10, supportFromYear: 2569 },   // 1 ลำ ≈ 4 ท่อน
   // ระบบติดตามแปลงส่งเสริม CassavaPlot Monitor (Apps Script) — ดึงสรุปสาธารณะ ?api=public (ดู tools/apps_script_public_api.gs)
   // KPP Backend (Apps Script + Google Sheet ส่วนตัว) สำหรับเข้าสู่ระบบแอดมิน/เจ้าหน้าที่ — ใส่ URL /exec หลังติดตั้ง tools/apps_script_kpp_backend.gs
-  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbwF3AP62PPygfDDmBcodIUy-0iX6Suwx_-02eDXyT0YTUHasWBozcJTza1hKxOHrhHwQg/exec',
+  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbzsDC_9sW8uspKq0alv4DVjAOHkpzFde-9hvj49m0wLqxJ6uNCzPyCYuDjv5EXRYPrd/exec',
   // App Hub กรมส่งเสริมการเกษตร (รายการแอป)
   APP_HUB_URL: 'https://script.google.com/macros/s/AKfycbxrj4O1p9v71-hTS-SHPGbs94CIwGXuFX7iegXW6ksFpE1coXD5Qt7ODRdrtoBqpQAl/exec',
   PLOT_MONITOR_URL: 'https://script.google.com/macros/s/AKfycbzrQJEFODEicBIC_0kmx17652OxjE0GK_3NRm43db2beM8tr2uutQWssHiy6KkpBDWlqw/exec',
