@@ -115,15 +115,17 @@ t('หลังบ้าน: คาดการณ์ต้องเข้าส
     ContentService: { createTextOutput: (x) => ({ setMimeType: () => x }), MimeType: { JSON: 1 } } };
   const api = new Function(...Object.keys(G), src + '\nreturn { handle_, hash_, SHEETS, kppUpgrade };')(...Object.values(G));
   Object.keys(api.SHEETS).filter((n) => n !== 'forecasts').forEach((n) => mk(n).appendRow(api.SHEETS[n]));
-  sheets.staff.appendRow(api.SHEETS.staff.concat('districts'));
-  sheets.staff.d.splice(1);   // หัวตารางแถวเดียว
+  sheets.staff.d.splice(0); sheets.staff.appendRow(['code', 'name', 'role', 'active', 'pin_hash', 'salt', 'last_login']);   // หัวตารางแบบระบบจริงรุ่นเก่า (ยังไม่มี districts)
   const add = (code, role, pin) => sheets.staff.appendRow([code, code, role, true, api.hash_(pin, 's-' + code), 's-' + code, '', '']);
   add('boss', 'admin', 'adminpass1'); add('field', 'staff', 'staffpass1');
-  api.kppUpgrade(); assert.ok(sheets.forecasts, 'kppUpgrade ต้องสร้างแท็บ forecasts');
   const H = (b) => api.handle_(b), tok = (c, p) => H({ action: 'login', code: c, pin: p }).token;
   assert.strictEqual(H({ action: 'forecast' }).code, 401, 'ไม่มี token ต้องถูกปฏิเสธ');
+  assert.ok(!sheets.forecasts, 'ไม่เข้าสู่ระบบต้องไม่แตะชีต');
   assert.strictEqual(H({ action: 'forecast', token: 'ปลอม' }).code, 401);
   const ta = tok('boss', 'adminpass1'), tsf = tok('field', 'staffpass1'); assert.ok(ta && tsf);
+  H({ action: 'whoami', token: tsf });
+  assert.ok(sheets.forecasts && sheets.staff.d[0].includes('districts'), 'เข้าสู่ระบบครั้งแรกต้องอัปเกรดเอง: แท็บ forecasts + คอลัมน์ districts');
+  const nf = sheets.forecasts.d.length; H({ action: 'whoami', token: tsf }); assert.strictEqual(sheets.forecasts.d.length, nf, 'อัปเกรดครั้งเดียว');
   assert.strictEqual(H({ action: 'forecast', token: tsf }).code, 404, 'ยังไม่มีฉบับ');
   const v = { schema: 1, id: 'CAS-2500-20000101', crop: 'CAS', edition: 'ทดสอบ', next: { season: '2500/01', planted: 100, harvested: 90, prod: 50, lo: 40, hi: 60, parts: [{ name: 'a', prod: 50 }] }, tests: [], evidence: [], ahead: [] };
   assert.strictEqual(H({ action: 'add_forecast', token: tsf, version: v }).code, 403, 'เจ้าหน้าที่เพิ่มฉบับไม่ได้');

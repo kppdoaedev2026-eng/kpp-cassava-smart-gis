@@ -19,7 +19,7 @@
  *  - แอดมินควบคุมได้ในแท็บ "settings": show_parcel_names, show_personal, map_mode (grid|parcel), staff_can_view_parcels
  *  - คาดการณ์ (v5): ฉบับคาดการณ์อยู่ในแท็บ "forecasts" ของชีตส่วนตัวเท่านั้น ไม่อยู่ใน repo
  *    อ่านได้เมื่อเข้าสู่ระบบ (action 'forecast' ผ่าน auth_) · แอดมินเพิ่มฉบับใหม่ (action 'add_forecast') เพิ่มได้อย่างเดียว
- *    ระบบเดิมที่ติดตั้งแล้ว: รัน kppUpgrade() หนึ่งครั้งเพื่อสร้างแท็บ forecasts
+ *    ระบบเดิมที่ติดตั้งแล้ว: อัปเกรดเองเมื่อมีผู้เข้าสู่ระบบครั้งแรก (หรือรัน kppUpgrade() เอง) — สร้างคอลัมน์ districts และแท็บ forecasts
  */
 var SHEETS = { settings: ['key', 'value', 'updated_at', 'updated_by'], staff: ['code', 'name', 'role', 'active', 'pin_hash', 'salt', 'last_login'],
                audit: ['time', 'user', 'action', 'detail'], parcels_private: ['key', 'year', 'district', 'tambon', 'moo', 'lat', 'lng', 'rai', 'variety', 'plant_date', 'harvest_date', 'owner_name', 'phone', 'note'],
@@ -117,6 +117,7 @@ function handle_(b) {
   }
   var u = auth_(b.token);
   if (!u) return { ok: false, error: 'ต้องเข้าสู่ระบบ', code: 401 };
+  if (props_().getProperty('V5_UPGRADED') !== '1') { kppUpgrade(); props_().setProperty('V5_UPGRADED', '1'); }   // อัปเกรดเองครั้งแรกหลังเข้าสู่ระบบ (คอลัมน์ districts + แท็บ forecasts) ไม่ต้องรันมือ
   if (a === 'logout') return logout_(b);
   if (a === 'whoami') return { ok: true, user: u, settings: settings_() };
   var s = settings_(), isAdmin = u.role === 'admin';
